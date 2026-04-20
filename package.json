@@ -1,0 +1,19 @@
+{
+  "name": "@notareum/protocol",
+  "version": "1.0.0",
+  "description": "Versioned protocol specifications for the Notareum Protocol",
+  "private": true,
+  "license": "CC-BY-4.0",
+  "author": "Notareum Labs <research@notareum.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/notareum/protocol"
+  },
+  "keywords": [
+    "notareum",
+    "protocol",
+    "specification",
+    "blockchain",
+    "web3"
+  ]
+}
