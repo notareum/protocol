@@ -156,7 +156,7 @@ A `.nota` file is a JSON object with the following top-level fields. Fields mark
 
 ### Resource Types
 
-The `type` field MUST be one of the following six values. These map directly to the `ResourceType` enum in `NotareumNotaRegistry`:
+The `type` field MUST be one of the well-known resource type values. These map directly to the `uint8` type constants in `NotareumNotaRegistry`. New types MAY be added through governance (see [02-resource-registry]):
 
 | Type String | Enum Value | Description |
 |---|---|---|
@@ -167,7 +167,7 @@ The `type` field MUST be one of the following six values. These map directly to 
 | `"nft"` | `NFT` (4) | NFT token contracts with token ID, metadata URI, and ownership proof. |
 | `"metadata"` | `METADATA` (5) | Arbitrary structured data: DID documents, attestations, credentials. |
 
-**Note on enum mapping**: The `NotareumNotaRegistry` contract defines `ResourceType` as `{ ADDRESS=0, TRANSACTION=1, CONTRACT=2, IPFS=3, NFT=4, METADATA=5 }`. TypeScript implementations MUST use these exact integer values when computing resource IDs and interacting with the registry. See [02-resource-registry].
+**Note on type constants**: The `NotareumNotaRegistry` contract defines well-known type constants as `uint8` values: `TYPE_ADDRESS=0`, `TYPE_TRANSACTION=1`, `TYPE_CONTRACT=2`, `TYPE_IPFS=3`, `TYPE_NFT=4`, `TYPE_METADATA=5`. Additional types MAY be added via governance using `addResourceType()`. TypeScript implementations MUST use these exact integer values when computing resource IDs and interacting with the registry. See [02-resource-registry].
 
 ### Identifier Format by Type
 

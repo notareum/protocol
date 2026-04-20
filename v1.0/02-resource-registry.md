@@ -19,7 +19,7 @@ resourceId = keccak256(abi.encodePacked(uint8(resourceType), uint256(chainId), b
 ```
 
 Where:
-- `resourceType`: the `uint8` enum value of the `ResourceType` (0-5)
+- `resourceType`: the `uint8` type ID (0-5 for well-known types; governance may add more)
 - `chainId`: the `uint256` chain ID from the `.nota` file's `chain.chainId` field
 - `identifier`: the UTF-8 encoded bytes of the `resource.identifier` string
 
@@ -31,7 +31,7 @@ This computation MUST be used identically in off-chain SDKs and on-chain contrac
 import { keccak256, solidityPacked } from "ethers";
 
 function computeResourceId(
-  resourceType: number,  // uint8 enum value
+  resourceType: number,  // uint8 type ID (see well-known constants)
   chainId: bigint,
   identifier: string     // raw UTF-8 identifier
 ): string {
@@ -46,18 +46,33 @@ function computeResourceId(
 
 ### Resource Types
 
-The registry supports exactly six resource types, defined as the `ResourceType` enum in `NotareumNotaRegistry`:
+The registry ships with six well-known resource types, defined as `uint8 public constant` values in `NotareumNotaRegistry`. Additional types MAY be added (or removed) through governance via the `addResourceType` and `removeResourceType` functions, gated by `ROLE_PROTOCOL_ADMIN`.
 
-| Enum Name | Integer Value | `.nota` type string | Description |
+**Well-known types (initial set):**
+
+| Constant Name | Integer Value | `.nota` type string | Description |
 |---|---|---|---|
-| `ADDRESS` | 0 | `"address"` | Wallet addresses |
-| `TRANSACTION` | 1 | `"transaction"` | Transaction hashes and payment requests |
-| `CONTRACT` | 2 | `"contract"` | Smart contract addresses |
-| `IPFS` | 3 | `"ipfs"` | IPFS content identifiers |
-| `NFT` | 4 | `"nft"` | Non-fungible tokens |
-| `METADATA` | 5 | `"metadata"` | Arbitrary structured data and credentials |
+| `TYPE_ADDRESS` | 0 | `"address"` | Wallet addresses |
+| `TYPE_TRANSACTION` | 1 | `"transaction"` | Transaction hashes and payment requests |
+| `TYPE_CONTRACT` | 2 | `"contract"` | Smart contract addresses |
+| `TYPE_IPFS` | 3 | `"ipfs"` | IPFS content identifiers |
+| `TYPE_NFT` | 4 | `"nft"` | Non-fungible tokens |
+| `TYPE_METADATA` | 5 | `"metadata"` | Arbitrary structured data and credentials |
 
-Implementations MUST reject resource types outside this enumeration.
+**Governance-managed type registry:**
+
+```solidity
+mapping(uint8 => bool) public validResourceTypes;
+mapping(uint8 => string) public resourceTypeNames;
+uint8 public resourceTypeCount;
+
+function addResourceType(uint8 typeId, string calldata name) external restricted;
+function removeResourceType(uint8 typeId) external restricted;
+```
+
+Adding a new resource type requires a governance proposal approved by holders of `ROLE_PROTOCOL_ADMIN`. The `register()` function validates `require(validResourceTypes[resourceType])` before accepting a resource. This design allows the protocol to support new asset categories (e.g., DIDs, domains, real-world assets) without redeploying contracts.
+
+Implementations MUST reject resource types where `validResourceTypes[typeId]` is `false`.
 
 ### Verification Status
 
@@ -89,7 +104,7 @@ To register a resource, a caller invokes:
 
 ```
 register(
-  ResourceType resourceType,
+  uint8 resourceType,
   uint256 chainId,
   bytes calldata identifier,
   bytes32 proofHash,
@@ -134,7 +149,7 @@ The on-chain record for each resource:
 
 ```solidity
 struct NotaResource {
-  ResourceType resourceType;
+  uint8 resourceType;
   uint256 chainId;
   bytes identifier;
   bytes32 proofHash;

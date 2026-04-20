@@ -34,7 +34,7 @@ All contracts except `NotareumAccessManager` extend `AccessManaged` and delegate
 
 ### Access Control Model
 
-See [07-governance] for role definitions. Function-level permissions are wired via `wireAllContracts()`:
+See [07-governance] for role definitions. Function-level permissions are configured via `configureAllPermissions()`:
 
 | Contract | Function | Required Role |
 |---|---|---|
