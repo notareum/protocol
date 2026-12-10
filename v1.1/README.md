@@ -1,6 +1,6 @@
 # Notareum Protocol v1.1
 
-**Status: draft.** v1.1 is the specification in progress. The deployed contracts and published SDKs implement [v1.0](../v1.0/README.md). New parameter values introduced here are proposals pending governance ratification.
+**Status: draft.** v1.1 is the specification in progress. The reference [contracts](https://github.com/notareum/contracts), [`core`](https://github.com/notareum/core), and the TypeScript SDK 2.x implement this draft; the Python and Rust SDKs implement [v1.0](../v1.0/README.md). New parameter values introduced here are proposals pending governance ratification.
 
 ## What Changed from v1.0
 
