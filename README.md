@@ -24,6 +24,11 @@ protocol/
 │   ├── 07-governance.md
 │   ├── 08-security.md
 │   └── 09-glossary.md
+├── v1.1/                  -- v1.1 specifications (draft)
+│   ├── README.md
+│   ├── 00-overview.md ... 09-glossary.md
+│   ├── 10-conformance-gate.md
+│   └── examples/          -- sample .nota files and generator
 └── package.json
 ```
 
@@ -36,7 +41,7 @@ Protocol versions follow **semver** (MAJOR.MINOR):
 
 Each version lives in its own directory (`v1.0/`, `v1.1/`, `v2.0/`, etc.). Older versions are never deleted -- they remain as authoritative historical records.
 
-The **current stable version** is `v1.0`.
+The **current stable version** is `v1.0`. `v1.1` is a **draft**: it replaces the JSON file with a structured container and makes minting the only way to create a file. It is not yet implemented by the contracts or SDKs.
 
 ## Contribution Process
 
