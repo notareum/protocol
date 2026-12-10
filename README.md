@@ -1,69 +1,141 @@
-# Notareum Protocol Specifications
+<p align="center">
+  <a href="https://notareum.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_light.png" />
+      <img src="https://raw.githubusercontent.com/notareum/.github/main/assets/lockup_horizontal_light.png" alt="Notareum" width="320" />
+    </picture>
+  </a>
+</p>
 
-This repository contains the versioned protocol specifications for the Notareum Protocol -- a Universal Transfer Interface (UTI) for verified blockchain resource sharing.
+<h1 align="center">Notareum Protocol Specification</h1>
 
-## What is This?
+<p align="center">
+  The versioned specification of the Notareum Protocol:<br />
+  a Universal Transfer Interface for sharing blockchain resources as verified <code>.nota</code> files.
+</p>
 
-The `protocol/` repo is the **constitutional document** of the Notareum Protocol. Every behavioral contract between participants (users, validators, integrators, governance) is formally specified here. The on-chain smart contracts implement these specs; if there is ever a conflict, this document governs intent.
+<p align="center">
+  <a href="./v1.0/README.md"><img src="https://img.shields.io/badge/v1.0-stable-brightgreen" alt="v1.0 stable" /></a>
+  <a href="./v1.1/README.md"><img src="https://img.shields.io/badge/v1.1-draft-orange" alt="v1.1 draft" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/keywords-RFC%202119-lightgrey" alt="RFC 2119 keywords" />
+</p>
 
-## Repository Structure
+<p align="center">
+  <a href="https://notareum.com">Website</a> ·
+  <a href="https://docs.notareum.com">Docs</a> ·
+  <a href="https://notareum.com/whitepaper">Whitepaper</a> ·
+  <a href="https://github.com/notareum/contracts">Contracts</a> ·
+  <a href="https://github.com/notareum/notareum-ts-sdk">TypeScript SDK</a>
+</p>
+
+---
+
+## What this repository is
+
+This is the **constitutional document** of the Notareum Protocol. Every behavioural contract between its participants (issuers, validators, integrators, governance) is specified here. The smart contracts and SDKs implement these documents. Where an implementation and the specification disagree, the specification states the intent.
+
+If you want to build on Notareum, start with the [docs](https://docs.notareum.com) or the [TypeScript SDK](https://github.com/notareum/notareum-ts-sdk). Come here when you need the exact rule: a byte layout, a state transition, a threshold, or the reason behind one.
+
+## Versions
+
+| Version | Status | What it specifies |
+| --- | --- | --- |
+| [**v1.0**](./v1.0/README.md) | Stable | A `.nota` file is a signed JSON document that can be registered and then verified by staked validators. |
+| [**v1.1**](./v1.1/README.md) | Draft | A `.nota` file is a binary container, and it is created by minting it through the registry's Conformance Gate. Every file is registered from the moment it exists. Validator consensus becomes the optional second stage, named social verification. |
+
+v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 document is not a valid v1.1 file, though it can be imported as a draft and minted. The [changelog](./CHANGELOG.md) explains why the change is numbered 1.1 and lists what was added, changed, and removed.
+
+### Who implements what
+
+| Implementation | Protocol version |
+| --- | --- |
+| [`contracts`](https://github.com/notareum/contracts) | v1.1 draft |
+| [`core`](https://github.com/notareum/core) | v1.1 draft, plus an importer for v1.0 documents |
+| [`notareum-ts-sdk`](https://github.com/notareum/notareum-ts-sdk) 2.x | v1.1 draft |
+| [`notareum-ts-sdk`](https://github.com/notareum/notareum-ts-sdk) 1.x | v1.0 |
+| [`notareum-py-sdk`](https://github.com/notareum/notareum-py-sdk) | v1.0 |
+| [`notareum-rs-sdk`](https://github.com/notareum/notareum-rs-sdk) | v1.0 |
+
+Three rules in the v1.1 draft were written after the first implementation and are not enforced by the contracts yet. The changelog lists them under "Specified, not yet implemented".
+
+## Documents
+
+| # | Document | v1.0 | v1.1 |
+| --- | --- | --- | --- |
+| 00 | Overview: design principles, lifecycle, architecture | [read](./v1.0/00-overview.md) | [read](./v1.1/00-overview.md) |
+| 01 | The `.nota` format | [read](./v1.0/01-nota-format.md) | [read](./v1.1/01-nota-format.md) |
+| 02 | Resource registry | [read](./v1.0/02-resource-registry.md) | [read](./v1.1/02-resource-registry.md) |
+| 03 | Verification (social verification in v1.1) | [read](./v1.0/03-verification.md) | [read](./v1.1/03-verification.md) |
+| 04 | Staking | [read](./v1.0/04-staking.md) | [read](./v1.1/04-staking.md) |
+| 05 | Slashing | [read](./v1.0/05-slashing.md) | [read](./v1.1/05-slashing.md) |
+| 06 | Fee model | [read](./v1.0/06-fee-model.md) | [read](./v1.1/06-fee-model.md) |
+| 07 | Governance | [read](./v1.0/07-governance.md) | [read](./v1.1/07-governance.md) |
+| 08 | Security | [read](./v1.0/08-security.md) | [read](./v1.1/08-security.md) |
+| 09 | Glossary | [read](./v1.0/09-glossary.md) | [read](./v1.1/09-glossary.md) |
+| 10 | Minting and the Conformance Gate | | [read](./v1.1/10-conformance-gate.md) |
+
+New to the protocol? Read the [v1.1 overview](./v1.1/00-overview.md) first, then [01](./v1.1/01-nota-format.md) and [10](./v1.1/10-conformance-gate.md). The [glossary](./v1.1/09-glossary.md) defines every term.
+
+### Example files
+
+[`v1.1/examples/`](./v1.1/examples/) holds two sample `.nota` files, one registered and one socially verified, with the script that generates them and reads them back. They are test vectors: [`core`](https://github.com/notareum/core) reproduces both byte for byte in its test suite. The registry address and transaction in them are placeholders. No mint was sent to produce them.
+
+## Repository structure
 
 ```
 protocol/
-├── README.md              -- this file
-├── CHANGELOG.md           -- version history
-├── v1.0/                  -- v1.0 specifications
-│   ├── README.md
-│   ├── 00-overview.md
-│   ├── 01-nota-format.md
-│   ├── 02-resource-registry.md
-│   ├── 03-verification.md
-│   ├── 04-staking.md
-│   ├── 05-slashing.md
-│   ├── 06-fee-model.md
-│   ├── 07-governance.md
-│   ├── 08-security.md
-│   └── 09-glossary.md
-├── v1.1/                  -- v1.1 specifications (draft)
-│   ├── README.md
+├── README.md
+├── CHANGELOG.md
+├── v1.0/
+│   ├── README.md              Index and key parameters
+│   └── 00-overview.md ... 09-glossary.md
+├── v1.1/
+│   ├── README.md              Index, key parameters, what changed from v1.0
 │   ├── 00-overview.md ... 09-glossary.md
 │   ├── 10-conformance-gate.md
-│   └── examples/          -- sample .nota files and generator
+│   └── examples/              Sample .nota files and their generator
 └── package.json
 ```
 
 ## Versioning
 
-Protocol versions follow **semver** (MAJOR.MINOR):
+Versions are numbered MAJOR.MINOR.
 
-- **MAJOR** bumps indicate breaking changes to the .nota format, consensus rules, or economic parameters that require coordinated network upgrades.
-- **MINOR** bumps indicate backward-compatible additions (new resource types, optional fields, new verification levels).
+- **MAJOR** changes break the `.nota` format, the consensus rules, or the economic parameters, and need a coordinated network upgrade.
+- **MINOR** changes are backward-compatible additions: new resource types, optional fields, new verification levels.
 
-Each version lives in its own directory (`v1.0/`, `v1.1/`, `v2.0/`, etc.). Older versions are never deleted -- they remain as authoritative historical records.
+Each version lives in its own directory. Older versions are never deleted. They stay as the authoritative record of what the protocol was.
 
-The **current stable version** is `v1.0`. `v1.1` is a **draft**: it replaces the JSON file with a structured container and makes minting the only way to create a file. It is not yet implemented by the contracts or SDKs.
+## Conventions
 
-## Contribution Process
+The documents use the keywords of [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119). In capitals they carry their defined meaning:
 
-1. **Discuss first.** Open a GitHub Issue describing the proposed change and its motivation before writing a spec draft.
-2. **Draft a PR.** Create a branch named `spec/<version>-<short-description>` (e.g., `spec/v1.1-add-did-resource-type`).
-3. **Follow the template.** Every spec document MUST include: Abstract, Motivation, Specification, Security Considerations. Use RFC 2119 language (MUST, SHOULD, MAY, MUST NOT, SHOULD NOT).
-4. **Cross-reference.** Link to affected specs by number (e.g., `[03-verification]`).
-5. **Governance approval.** Changes to MAJOR parameters (quorum sizes, thresholds, token economics) require a governance vote via veNOTA. See `[07-governance]`.
-6. **Maintain CHANGELOG.md.** Every merged change MUST be documented.
+| Keyword | Meaning |
+| --- | --- |
+| **MUST**, **REQUIRED**, **SHALL** | An absolute requirement. |
+| **MUST NOT**, **SHALL NOT** | An absolute prohibition. |
+| **SHOULD**, **RECOMMENDED** | A strong recommendation. Deviating needs a documented reason. |
+| **SHOULD NOT**, **NOT RECOMMENDED** | Strongly discouraged. |
+| **MAY**, **OPTIONAL** | Truly optional. |
 
-## RFC 2119 Language
+Documents cross-reference each other by number, for example `[03-verification]`.
 
-All specifications in this repository use RFC 2119 keywords. When these words appear in ALL CAPS they carry their defined meaning:
+## Contributing
 
-- **MUST** / **REQUIRED** / **SHALL**: absolute requirement
-- **MUST NOT** / **SHALL NOT**: absolute prohibition
-- **SHOULD** / **RECOMMENDED**: strong recommendation; deviation requires documented justification
-- **SHOULD NOT** / **NOT RECOMMENDED**: strong discouragement
-- **MAY** / **OPTIONAL**: truly optional
+1. **Discuss first.** Open an issue describing the change and its motivation before drafting.
+2. **Branch.** Name it `spec/<version>-<short-description>`, for example `spec/v1.1-add-did-resource-type`.
+3. **Follow the template.** Every document has an Abstract, a Motivation, a Specification, and Security Considerations, and uses RFC 2119 language.
+4. **Cross-reference** the documents your change affects.
+5. **Governance approval.** A change to a MAJOR parameter (quorum sizes, thresholds, token economics) needs a veNOTA governance vote. See [07-governance](./v1.1/07-governance.md).
+6. **Update the changelog.** Every merged change is recorded in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Contact
 
 - Research: research@notareum.com
 - Security: security@notareum.com
-- GitHub: https://github.com/notareum
+
+## License
+
+[MIT](./LICENSE) © Notareum Labs
