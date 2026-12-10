@@ -6,6 +6,86 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.1.0] -- Unreleased (draft)
+
+Two workflow changes: the `.nota` file becomes a structured container, and a file is created by minting it through the contracts.
+
+### Compatibility
+
+v1.1 is **not wire-compatible with v1.0**. v1.0 parsers cannot read v1.1 files, and a v1.0 JSON document is not a valid v1.1 file. Under this repository's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break. That exception should be confirmed, or the release renumbered 2.0, before v1.1 is marked stable.
+
+Migration: a v1.0 document is imported as a draft, its fields mapped onto the v1.1 content layer, signed by the issuer, and minted.
+
+### Added
+
+- `01-nota-format.md`: binary container format. Magic number `89 4E 4F 54 41 0D 0A 1A 0A`, numbered typed objects (`CONT`, `META`, `SIGN`, `RCPT`, `STAT`, `XREF`), per-revision cross-reference table and 64-byte trailer, append-only annex revisions. Media type `application/vnd.notareum.nota`.
+- `01-nota-format.md`: `notaId`, the EIP-712 digest of the content layer under the registry's domain. Reader trust rules and required display states. `nota:` reference URIs.
+- `10-conformance-gate.md` (new): mint flow, `mint()` and `check()` interfaces, gate rules G1 through G13, Content Safety Rules T1 through T6, identifier grammar per type, control proof (`SELF` or `CLAIMED`), reconstruction of a file from its `NotaMinted` event, relayed minting, rulesets, denylist.
+- `02-resource-registry.md`: file records keyed by `notaId`; `headOf` and `canonicalOf` pointers; succession via `supersedes`; `SUPERSEDED` status; expiry; `resourceTypeIdByName`.
+- `05-slashing.md`: content reports (`reportNota`, `resolveReport`, `dismissReport`) with a 1,000 NOTA bond.
+- `06-fee-model.md`: fee type `MINT`.
+- `08-security.md`: threats T7 (parser differential), T8 (conforming but malicious content), T9 (forged receipt or rogue registry), T10 (gate and denylist capture), T11 (registry spam); privacy section.
+- `examples/`: two sample files and a generator that re-reads them from the trailer.
+
+### Changed
+
+- A `.nota` file MUST contain a registry receipt. Unminted content is a draft and is not a `.nota` file.
+- Verification has two stages. Registry verification is automatic for every file. Verification by the Verification Engine is the optional second stage and is named **social verification**. Its levels, quorums, fees, contract identifiers, and the `VERIFIED` status are unchanged.
+- Signing moves from EIP-191 over a string built from the `resource` object to EIP-712 over the whole content layer.
+- `UNVERIFIED` is renamed `REGISTERED` (value 0 unchanged).
+- `requestVerification`, `submitAttestation`, and `reportValidator` take a `notaId` in place of a `resourceId`.
+- A resource has at most one `VERIFIED` (canonical) file; `requestVerification` is refused while another issuer holds it.
+- Aliases bind to a `(resourceId, issuer)` pair, MUST match `[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.nota`, and are registered at mint.
+- `ipfs` identifiers are bare CIDs; the `ipfs://` prefix is no longer permitted.
+- Content schema: `resource.metadata` moves to the `META` object; `issuer.address` is renamed `issuer.account`; every member is required.
+- Design principle "Human Readable" becomes "Inspectable"; "Registered by Construction" and "Inert and Unambiguous" are added.
+
+### Removed
+
+- `register()`, `updateResource()`, `registerAlias()`, and `proofHash`.
+- The `verification` and `signature` blocks and `issuer.verified` from the content. Status is read from the registry; snapshots are cached in annex objects.
+- Media type `application/vnd.notareum.nota+json`, retained only to label legacy v1.0 documents.
+
+### Corrected after first implementation
+
+Defects found by the reference implementations in `core/` and `contracts/`, fixed in the draft:
+
+- The native `controlProof` message contained line feeds, which the text-safety rules refuse. It is now a single line.
+- `chain.chainId`, `issuedAt`, and `expiresAt` are capped at 2^53 - 1, enforced by the gate, so every minted value can be written in canonical JSON.
+- Alias conflicts revert with `ConformanceFailed(13)`; `AliasAlreadyTaken` is gone. An alias resolves to its holder's head file in both `01` and `02`.
+- G13 is alias availability only. Fees are collected by the registry, since `check()` is a view. Rule order is fixed with G9 last, so an unsigned preflight can pass every other rule.
+- `setVerified(notaId, level)` added, because `setStatus` cannot carry the level.
+- Denylist functions split by role: `denyResource` / `denyIssuer` (arbitrator, add only) and `setDenied` / `setIssuerDenied` (admin).
+- Type ID 255 is unusable; empty metadata has one encoding; "open" and "live" are distinguished; one spelling fixed for hex values and addresses; several reader and scan rules pinned to their strictest reading.
+- Canonical slot rules written down in `02`: concurrent requests from two issuers, a holder under report, an expired holder, a successor verified during a report, and revoking a successor. They follow the `contracts/` implementation.
+- Stated plainly: the gate cannot check that metadata is canonical JSON, so a mint that bypasses the SDK can create a record with no valid file.
+
+### Specified, not yet implemented
+
+Three rules written after the first implementation. The spec states them; `contracts/` and `core/` do not enforce them yet.
+
+- **Request expiry** (`03`): every social verification request has a deadline of `requestTimeout`. After it, `submitAttestation` reverts and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered. Needs: `deadline`, `expireRequest`, `setRequestTimeout` in `NotareumVerificationEngine`.
+- **Signature size** (`10`, `01`): a signature is at most 4,096 bytes, under gate rule G2. Needs: the check in `NotareumConformanceGate`, and the same limit in the `core/` reader.
+- **Gate replacement role** (`07`): `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7) granted with a 7-day execution delay. Needs: the role and its wiring in `NotareumAccessManager`, and grants in the deploy script.
+
+### Protocol Parameters (v1.1, draft)
+
+| Parameter | Value |
+|---|---|
+| Maximum file size | 65,536 bytes |
+| Maximum content layer | 4,096 bytes |
+| Maximum metadata | 32,768 bytes |
+| `mintFee` | 0 NOTA initially; cap 10 NOTA |
+| `MINT_WINDOW` | 24 hours |
+| `MAX_SIGNATURE_BYTES` | 4,096 |
+| Gate replacement | `ROLE_GATE_ADMIN`, 7-day execution delay |
+| `requestTimeout` | 7 days (1 to 30 days) |
+| Content report bond | 1,000 NOTA |
+
+All v1.0 parameters are unchanged.
+
+---
+
 ## [1.0.0] -- 2026-02-01
 
 ### Added
