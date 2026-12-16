@@ -95,7 +95,9 @@ protocol/
 │   ├── README.md              Index, key parameters, what changed from v1.0
 │   ├── 00-overview.md ... 09-glossary.md
 │   ├── 10-conformance-gate.md
-│   └── examples/              Sample .nota files and their generator
+│   ├── examples/              Sample .nota files and their generator
+│   ├── media-type/            IANA application and system definitions for the media type
+│   └── internet-draft/        Internet-Draft requesting application/nota
 └── package.json
 ```
 
