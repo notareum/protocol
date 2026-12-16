@@ -171,6 +171,7 @@ A reader MUST reject the file if any of the following holds:
 - Object numbers are duplicated or out of order, or an `XREF` entry disagrees with the object it points to.
 - A critical object type is unknown, an object appears in a revision it is not permitted in, or a required object is missing or duplicated.
 - A JSON payload is not canonical JSON, or violates the Content Safety Rules in [10-conformance-gate].
+- The content, the metadata, or the receipt breaks a rule listed under "Rules Enforced by Readers" in [10-conformance-gate].
 - A `CONT`, `SIGN`, `RCPT`, or `STAT` payload lacks a member this specification requires or contains one it does not define.
 - The file exceeds the limits in [Size Limits](#size-limits).
 
@@ -232,7 +233,7 @@ The example is formatted for reading. The stored payload is the canonical JSON s
 | `issuedAt` | integer | 2^53 - 1 | Unix time in seconds at which the issuer signed. |
 | `expiresAt` | integer | 2^53 - 1 | Unix time in seconds after which the file is no longer valid. `0` for no expiry. |
 
-Limits are in UTF-8 bytes. Character-level restrictions on every string (the Content Safety Rules) are specified in [10-conformance-gate] and apply to readers as well as to the on-chain gate.
+Limits are in UTF-8 bytes. The rules for the characters in every string, the grammar of identifiers and aliases, and the rules for display strings are specified in [10-conformance-gate]. They apply to readers as well as to the on-chain gate.
 
 #### Changes from the v1.0 Schema
 

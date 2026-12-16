@@ -115,7 +115,7 @@ The registry MUST compute `notaId` and `resourceId` itself and refuse a gate tha
 
 ### Content Safety Rules
 
-These rules apply to every string in the content layer and to the metadata bytes. Readers MUST enforce the same rules when parsing a file, so that a file with a fabricated receipt cannot deliver content the gate would have refused.
+These rules apply to every string in the content layer and to the metadata bytes. Readers MUST enforce the same rules when parsing a file, so that a file with a fabricated receipt cannot deliver content the gate would have refused. They are not the only gate rules that readers enforce: see [Rules Enforced by Readers](#rules-enforced-by-readers).
 
 | Rule | Requirement | Code points refused |
 |---|---|---|
@@ -183,6 +183,27 @@ An externally owned account's key is the same on every EVM chain, so its signatu
 
 `CLAIMED` is not a defect. It is the normal state of a contract, an NFT, a transaction, a multisig on another chain, or any non-EVM resource. Establishing control for those is the work of validators ([03-verification]), assisted by the native `controlProof` in metadata ([01-nota-format]). Readers MUST display the two values differently.
 
+### Rules Enforced by Readers
+
+Anyone can write a container by hand, so a reader cannot assume that the content of a file passed the gate. A reader MUST repeat every check that the file alone allows, and MUST reject the file if one fails. For ruleset 1:
+
+| Rule | What the reader checks |
+|---|---|
+| G1 | As the gate. The reader MUST know the type ID of `type`, or it cannot compute `resourceId`, and it MUST reject a file whose type it does not know. |
+| G2 | As the gate. For metadata the limit is the format limit of 32,768 bytes, whatever `maxMetadataBytes` is set to. |
+| G3 | T1 through T6, on the bytes of every JSON payload. |
+| G4, G5, G6 | As the gate. |
+| G7 | `metadataHash` is the zero hash if there is no `META` object, and `keccak256` of its payload otherwise. The payload MUST also be canonical JSON, which the gate does not check. |
+| G8 | As the gate, with `RCPT.mintedAt` in place of `block.timestamp`. |
+| G9 | For `eip712-secp256k1`, as the gate. An `erc1271` signature cannot be checked offline. |
+| G10 to G13 | Not checked. They depend on the state of the registry at the mint. |
+
+`RCPT.controlProof` MUST be the value that [Control Proof](#control-proof) gives for the content, the signature scheme, and the registry chain.
+
+A reader MUST NOT reject a file because a string is not in Unicode NFC. The gate cannot check normalization, so a minted file can contain such a string.
+
+In a reader that knows its type, every file that the gate admitted under ruleset 1 passes these checks, except one whose metadata is not canonical JSON (see [Metadata Structural Scan](#metadata-structural-scan)).
+
 ### Reconstruction
 
 `NotaMinted` carries everything in revision 0. Given a `notaId`, any party can:
@@ -208,6 +229,7 @@ The gate is a separate contract so that rules can evolve without redeploying the
 - `setConformanceGate(address)` on the registry is restricted to `ROLE_GATE_ADMIN`, a role that exists for this one function and carries an execution delay of at least 7 days ([07-governance]).
 - A new ruleset applies to mints after it takes effect. It never invalidates an existing record.
 - A ruleset MAY tighten rules. A ruleset MUST NOT relax T1 through T6 or G9.
+- A reader applies the rules of the ruleset named in `RCPT.ruleset`. Ruleset 1 is the only one defined. The specification of a later ruleset MUST state which of its rules readers enforce and how a reader that does not implement it treats its files. It MUST be published, and the SDKs updated, before a gate that reports it is installed. Otherwise existing readers would judge new files by the wrong rules.
 
 ### What the Gate Does Not Decide
 
