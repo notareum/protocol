@@ -26,6 +26,9 @@ Migration: a v1.0 document is imported as a draft, its fields mapped onto the v1
 - `06-fee-model.md`: fee type `MINT`.
 - `08-security.md`: threats T7 (parser differential), T8 (conforming but malicious content), T9 (forged receipt or rogue registry), T10 (gate and denylist capture), T11 (registry spam); privacy section.
 - `examples/`: two sample files and a generator that re-reads them from the trailer.
+- `01-nota-format.md`: rules for labelling a file with its media type and for treating the label as a hint.
+- `media-type/`: the IANA registration application for `application/vnd.notareum.nota` (submitted 2026-12-15, awaiting review), and definitions of the type for web servers, Linux, `file(1)`, Apple platforms, and Windows.
+- `internet-draft/`: an Internet-Draft that specifies the format and requests the media type `application/nota` (not submitted yet).
 
 ### Changed
 
@@ -57,15 +60,16 @@ Defects found by the reference implementations in `core/` and `contracts/`, fixe
 - `setVerified(notaId, level)` added, because `setStatus` cannot carry the level.
 - Denylist functions split by role: `denyResource` / `denyIssuer` (arbitrator, add only) and `setDenied` / `setIssuerDenied` (admin).
 - Type ID 255 is unusable; empty metadata has one encoding; "open" and "live" are distinguished; one spelling fixed for hex values and addresses; several reader and scan rules pinned to their strictest reading.
+- Readers enforce every gate rule that can be checked from the file alone, G1 through G9, and not only the Content Safety Rules. `10` and `01` now say so, as the `core/` reader already did. `10` also says that a reader does not refuse a string for not being in NFC, and that a later ruleset must define how readers treat its files.
 - Canonical slot rules written down in `02`: concurrent requests from two issuers, a holder under report, an expired holder, a successor verified during a report, and revoking a successor. They follow the `contracts/` implementation.
 - Stated plainly: the gate cannot check that metadata is canonical JSON, so a mint that bypasses the SDK can create a record with no valid file.
 
 ### Specified, not yet implemented
 
-Three rules written after the first implementation. The spec states them; `contracts/` and `core/` do not enforce them yet.
+Three rules written after the first implementation. The spec states them; `contracts/` does not enforce them yet.
 
 - **Request expiry** (`03`): every social verification request has a deadline of `requestTimeout`. After it, `submitAttestation` reverts and anyone may call `expireRequest`, which returns the file to `REGISTERED` and refunds the fee in proportion to the attestations that were not delivered. Needs: `deadline`, `expireRequest`, `setRequestTimeout` in `NotareumVerificationEngine`.
-- **Signature size** (`10`, `01`): a signature is at most 4,096 bytes, under gate rule G2. Needs: the check in `NotareumConformanceGate`, and the same limit in the `core/` reader.
+- **Signature size** (`10`, `01`): a signature is at most 4,096 bytes, under gate rule G2. Needs: the check in `NotareumConformanceGate`. The `core/` reader enforces it, and the TypeScript SDK refuses to mint with a longer signature, because a gate without the check would admit a file that no reader accepts.
 - **Gate replacement role** (`07`): `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7) granted with a 7-day execution delay. Needs: the role and its wiring in `NotareumAccessManager`, and grants in the deploy script.
 
 ### Protocol Parameters (v1.1, draft)
