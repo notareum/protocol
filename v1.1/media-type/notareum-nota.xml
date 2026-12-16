@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- shared-mime-info definition for Linux and other freedesktop.org systems. See README.md. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.notareum.nota">
+    <comment>Notareum file</comment>
+    <magic priority="50">
+      <match type="string" offset="0" value="\x89NOTA\x0d\x0a\x1a\x0a"/>
+    </magic>
+    <glob pattern="*.nota"/>
+  </mime-type>
+</mime-info>

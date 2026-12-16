@@ -1,0 +1,6 @@
+# Notareum .nota container (protocol v1.1, 01-nota-format.md)
+0	string	\x89NOTA\x0d\x0a\x1a\x0a	Notareum .nota file
+!:mime	application/vnd.notareum.nota
+!:ext	nota
+>9	ubyte	x	\b, version %u
+>10	ubyte	x	\b.%u
