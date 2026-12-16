@@ -1,0 +1,838 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- RFCXML v3 (RFC 7991). See README.md in this directory for how to render and submit it. -->
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude" version="3" ipr="trust200902" docName="draft-notareum-nota-format-00" category="info" submissionType="IETF" consensus="true" tocInclude="true" tocDepth="3" symRefs="true" sortRefs="true" xml:lang="en">
+  <front>
+    <title abbrev="The .nota File Format">The .nota File Format and the application/nota Media Type</title>
+    <seriesInfo name="Internet-Draft" value="draft-notareum-nota-format-00"/>
+    <author fullname="Nzagha David Eze" initials="D. E." surname="Nzagha">
+      <organization>Notareum Labs</organization>
+      <address>
+        <email>nzaghad@notareum.com</email>
+        <uri>https://notareum.com</uri>
+      </address>
+    </author>
+    <date year="2026" month="December" day="16"/>
+    <area>Applications and Real-Time</area>
+    <keyword>media type</keyword>
+    <keyword>blockchain</keyword>
+    <keyword>payment address</keyword>
+    <keyword>file format</keyword>
+    <abstract>
+      <t>This document specifies the .nota file format and registers the media type "application/nota" for it. A .nota file describes one blockchain resource, such as a payment address, a contract, or a transaction. It is a small binary container that holds the description as canonical JSON, the issuer's signature over it, and a receipt that locates a matching record in a registry contract. The format gives wallets, exchanges, and other software a way to exchange such a description as a file that can be checked before anyone acts on it.</t>
+    </abstract>
+    <note removeInRFC="true">
+      <name>Discussion Venues</name>
+      <t>Discussion of the media type registration takes place on the media types mailing list (media-types@ietf.org). Source for this draft is at <eref target="https://github.com/notareum/protocol"/>.</t>
+    </note>
+  </front>
+  <middle>
+    <section anchor="introduction">
+      <name>Introduction</name>
+      <t>People move value on blockchains by copying identifiers that are long, opaque, and unforgiving. An address pasted from a chat message carries no statement of what it is, which chain it belongs to, or who vouches for it, and a payment sent to a substituted address usually cannot be recovered. QR codes and URIs shorten the copying step. They do not make the content checkable.</t>
+      <t>A .nota file carries one such identifier together with the context needed to check it: the type of resource, its chain, a name and description, the account that issued the statement, that account's signature, and a receipt for a record in an on-chain registry. A file is created by submitting its content to the registry, so every genuine file has a record that anyone can query.</t>
+      <t>The container takes its architecture from formats that solved similar problems. It has a magic number in the style of PNG <xref target="RFC2083"/>, and numbered objects, a cross-reference table, and append-only revisions in the style of PDF. It takes none of PDF's syntax. A .nota file has exactly one valid byte representation, a fixed set of object types, and no active content.</t>
+      <section anchor="vendor-type">
+        <name>Relationship to the Vendor Type</name>
+        <t>The format is in use under the vendor-tree name "application/vnd.notareum.nota", for which a registration request was submitted to IANA in December 2026. That name identifies the same format. This document registers the unfaceted name "application/nota" for use by independent implementations, and lists the vendor name as a deprecated alias.</t>
+      </section>
+    </section>
+    <section anchor="conventions">
+      <name>Conventions and Definitions</name>
+      <t>The key words "<bcp14>MUST</bcp14>", "<bcp14>MUST NOT</bcp14>", "<bcp14>REQUIRED</bcp14>", "<bcp14>SHALL</bcp14>", "<bcp14>SHALL NOT</bcp14>", "<bcp14>SHOULD</bcp14>", "<bcp14>SHOULD NOT</bcp14>", "<bcp14>RECOMMENDED</bcp14>", "<bcp14>NOT RECOMMENDED</bcp14>", "<bcp14>MAY</bcp14>", and "<bcp14>OPTIONAL</bcp14>" in this document are to be interpreted as described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and only when, they appear in all capitals, as shown here.</t>
+      <dl>
+        <dt>Resource:</dt>
+        <dd>The thing a file describes: an address, a contract, a transaction, a token, a content identifier, or a URI.</dd>
+        <dt>Content layer:</dt>
+        <dd>The JSON object that describes the resource. It is the statement the issuer signs.</dd>
+        <dt>Issuer:</dt>
+        <dd>The blockchain account that signs the content layer.</dd>
+        <dt>Registry:</dt>
+        <dd>A smart contract that accepts signed content and keeps a record of it. A registry deployment is identified by a chain ID <xref target="EIP155"/> and a contract address. <xref target="registry"/> gives the part of its interface that a reader uses.</dd>
+        <dt>Mint:</dt>
+        <dd>The registry transaction that accepts the content of a file and creates its record.</dd>
+        <dt>Reader:</dt>
+        <dd>Software that parses a .nota file, or that presents one to a person or another program.</dd>
+      </dl>
+      <t>The following notation is used throughout:</t>
+      <ul>
+        <li>All integers in the container are unsigned and big-endian. Offsets are absolute, counted from the first byte of the file. Bytes with a "0x" prefix are written in hexadecimal.</li>
+        <li>CRC-32 is the cyclic redundancy check defined in <xref section="8" sectionFormat="of" target="RFC1952"/>.</li>
+        <li>keccak256 is the Keccak function <xref target="KECCAK"/> with a 256-bit output, a capacity of 512 bits, and the original Keccak padding. It is the hash function used by Ethereum. It differs from SHA3-256, which pads its input differently.</li>
+        <li>"||" denotes concatenation.</li>
+      </ul>
+    </section>
+    <section anchor="container">
+      <name>Container</name>
+      <t>A file is a 16-byte header followed by one or more revisions. Revision 0 is the minted body. Every later revision is an annex. Each revision is a run of objects, then one cross-reference object, then a 64-byte trailer.</t>
+      <figure anchor="layout">
+        <name>Container Layout</name>
+        <artwork type="ascii-art"><![CDATA[
++--------------------------------------------------+ offset 0
+| Header (16 bytes)                                |
++--------------------------------------------------+ offset 16
+| Revision 0: minted body                          |
+|   CONT #1   content layer        (JSON)          |
+|   META #2   metadata, optional   (JSON)          |
+|   SIGN #3   issuer signature     (JSON)          |
+|   RCPT #4   registry receipt     (JSON)          |
+|   XREF #5   cross-reference table (binary)       |
+|   Trailer (64 bytes)                             |
++--------------------------------------------------+
+| Revision 1: annex, optional                      |
+|   STAT      status snapshot      (JSON)          |
+|   XREF      cross-reference table (binary)       |
+|   Trailer (64 bytes)                             |
++--------------------------------------------------+
+| ... further annexes ...                          |
++--------------------------------------------------+ end of file
+]]></artwork>
+      </figure>
+      <section anchor="header">
+        <name>Header</name>
+        <table anchor="header-fields">
+          <name>Header Fields</name>
+          <thead>
+            <tr><th>Offset</th><th>Size</th><th>Field</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0</td><td>9</td><td>magic</td><td>89 4E 4F 54 41 0D 0A 1A 0A</td></tr>
+            <tr><td>9</td><td>1</td><td>versionMajor</td><td>0x01</td></tr>
+            <tr><td>10</td><td>1</td><td>versionMinor</td><td>0x01</td></tr>
+            <tr><td>11</td><td>1</td><td>flags</td><td>0x00. All bits are reserved and <bcp14>MUST</bcp14> be zero.</td></tr>
+            <tr><td>12</td><td>4</td><td>headerCrc</td><td>CRC-32 of bytes 0 through 11</td></tr>
+          </tbody>
+        </table>
+        <t>The magic number begins with a byte whose high bit is set, so that the file is not mistaken for text. The letters "NOTA" follow, then CR LF, 0x1A, and LF, which reveal a transfer that altered line endings.</t>
+        <t>A reader <bcp14>MUST</bcp14> reject a file whose versionMajor it does not implement. A reader that implements major version 1 <bcp14>MUST</bcp14> accept any versionMinor and apply <xref target="object-types"/> to anything it does not recognize.</t>
+      </section>
+      <section anchor="objects">
+        <name>Objects</name>
+        <table anchor="object-framing">
+          <name>Object Framing</name>
+          <thead>
+            <tr><th>Size</th><th>Field</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>4</td><td>type</td><td>Four ASCII letters</td></tr>
+            <tr><td>4</td><td>number</td><td>Object number, unique within the file</td></tr>
+            <tr><td>4</td><td>length</td><td>Length of the payload in bytes</td></tr>
+            <tr><td>length</td><td>payload</td><td>Depends on the type</td></tr>
+            <tr><td>4</td><td>crc</td><td>CRC-32 over type, number, length, and payload</td></tr>
+          </tbody>
+        </table>
+        <t>Object numbers <bcp14>MUST</bcp14> strictly increase in file order and are never reused. A later revision therefore cannot redefine, replace, or shadow an object in an earlier one.</t>
+      </section>
+      <section anchor="object-types">
+        <name>Object Types</name>
+        <table anchor="types-table">
+          <name>Object Types</name>
+          <thead>
+            <tr><th>Type</th><th>Revision</th><th>Count</th><th>Payload</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>CONT</td><td>0</td><td>exactly 1</td><td>Content layer (<xref target="cont"/>)</td></tr>
+            <tr><td>META</td><td>0</td><td>0 or 1</td><td>Metadata (<xref target="meta"/>)</td></tr>
+            <tr><td>SIGN</td><td>0</td><td>exactly 1</td><td>Issuer signature (<xref target="sign"/>)</td></tr>
+            <tr><td>RCPT</td><td>0</td><td>exactly 1</td><td>Registry receipt (<xref target="rcpt"/>)</td></tr>
+            <tr><td>STAT</td><td>1 and later</td><td>any</td><td>Status snapshot (<xref target="stat"/>)</td></tr>
+            <tr><td>XREF</td><td>every</td><td>exactly 1 in each</td><td>Cross-reference table (<xref target="xref-object"/>)</td></tr>
+          </tbody>
+        </table>
+        <t>The case of the first letter of a type carries meaning, as it does in PNG:</t>
+        <ul>
+          <li>Uppercase: the object is critical. A reader that does not recognize a critical type <bcp14>MUST</bcp14> reject the file.</li>
+          <li>Lowercase: the object is ancillary. A reader that does not recognize an ancillary type <bcp14>MUST</bcp14> ignore the object's payload, and <bcp14>MUST</bcp14> still apply the framing, numbering, and cross-reference rules to it. Ancillary objects <bcp14>MUST NOT</bcp14> appear in revision 0.</li>
+        </ul>
+        <t>The types VIEW and ATCH are reserved and <bcp14>MUST NOT</bcp14> appear in a file of major version 1. This document defines no ancillary types. New types are defined by revisions of this specification, and no IANA registry is created for them.</t>
+      </section>
+      <section anchor="revisions">
+        <name>Revisions</name>
+        <t>Revision 0 <bcp14>MUST</bcp14> contain, in this order and with these object numbers: CONT #1, META #2 if present, SIGN #3, RCPT #4, and XREF #5. When there is no metadata, number 2 is not used. The first object begins at offset 16.</t>
+        <t>Every byte of revision 0 is determined by the mint. Two conforming implementations that write the file for the same mint produce identical bytes. Content that has not been minted is a draft. A draft <bcp14>MUST NOT</bcp14> be written with the ".nota" extension or labelled with the media type defined here.</t>
+        <t>An annex records state that was reported after the mint. An annex <bcp14>MUST NOT</bcp14> contain CONT, META, SIGN, or RCPT, and <bcp14>MUST</bcp14> contain at least one object besides its XREF. Object numbers in an annex continue from the highest number already in the file and increase by exactly 1 for each object, including the XREF.</t>
+        <t>Anyone who holds a file <bcp14>MAY</bcp14> append an annex. Appending does not change any earlier byte. Software <bcp14>MAY</bcp14> also remove annexes by truncating the file to the end of revision 0, which is itself a complete file.</t>
+      </section>
+      <section anchor="xref-object">
+        <name>Cross-Reference Table</name>
+        <t>The payload of XREF is a 4-byte count followed by that many 16-byte entries, one for each other object of the revision, in file order. An entry holds the object's type (4 bytes), number (4), offset (4), and payload length (4). The offset is that of the object's type field.</t>
+        <t>The XREF object does not list itself. It is the last object of its revision, and the trailer follows it immediately.</t>
+      </section>
+      <section anchor="trailer">
+        <name>Trailer</name>
+        <table anchor="trailer-fields">
+          <name>Trailer Fields</name>
+          <thead>
+            <tr><th>Offset</th><th>Size</th><th>Field</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0</td><td>4</td><td>tag</td><td>ASCII "TRLR"</td></tr>
+            <tr><td>4</td><td>4</td><td>revision</td><td>Revision number, from 0, increasing by 1</td></tr>
+            <tr><td>8</td><td>4</td><td>xrefOffset</td><td>Offset of this revision's XREF object</td></tr>
+            <tr><td>12</td><td>4</td><td>prevTrailer</td><td>Offset of the previous trailer, or 0 in revision 0</td></tr>
+            <tr><td>16</td><td>4</td><td>size</td><td>File length through the end of this trailer</td></tr>
+            <tr><td>20</td><td>32</td><td>digest</td><td>keccak256 of every file byte before this trailer</td></tr>
+            <tr><td>52</td><td>4</td><td>trailerCrc</td><td>CRC-32 of trailer bytes 0 through 51</td></tr>
+            <tr><td>56</td><td>8</td><td>eof</td><td>ASCII "NOTAEOF" followed by 0x0A</td></tr>
+          </tbody>
+        </table>
+        <t>Offsets in <xref target="trailer-fields"/> are relative to the start of the trailer. The file ends with the trailer of its last revision.</t>
+      </section>
+      <section anchor="limits">
+        <name>Size Limits</name>
+        <table anchor="limits-table">
+          <name>Size Limits</name>
+          <thead>
+            <tr><th>Item</th><th>Limit</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Whole file</td><td>65,536 bytes</td></tr>
+            <tr><td>CONT payload</td><td>4,096 bytes</td></tr>
+            <tr><td>META payload</td><td>32,768 bytes</td></tr>
+            <tr><td>Signature in SIGN, decoded</td><td>4,096 bytes</td></tr>
+            <tr><td>JSON nesting depth</td><td>8, counting the top-level object as 1</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+    <section anchor="payloads">
+      <name>JSON Payloads</name>
+      <section anchor="json-form">
+        <name>Form</name>
+        <t>The payloads of CONT, META, SIGN, RCPT, and STAT are JSON objects <xref target="RFC8259"/>. Each <bcp14>MUST</bcp14> be encoded in UTF-8 <xref target="RFC3629"/> without a byte order mark, <bcp14>MUST</bcp14> be in the canonical form of the JSON Canonicalization Scheme <xref target="RFC8785"/>, and <bcp14>MUST NOT</bcp14> contain duplicate member names.</t>
+        <t>The payloads of CONT, SIGN, RCPT, and STAT contain exactly the members listed in this section. Every member is <bcp14>REQUIRED</bcp14>. One that does not apply has an empty value: "", 0, or the zero hash, which is "0x" followed by 64 zeros.</t>
+        <t>Values that could be written in more than one way have one spelling:</t>
+        <ul>
+          <li>A 32-byte value is "0x" followed by 64 lowercase hexadecimal digits.</li>
+          <li>A signature is "0x" followed by an even number of lowercase hexadecimal digits.</li>
+          <li>An account or contract address is "0x" followed by 40 hexadecimal digits that carry the checksum of <xref target="EIP55"/>.</li>
+          <li>An integer is between 0 and 2<sup>53</sup> - 1.</li>
+          <li>A time is an integer number of seconds since 1970-01-01T00:00:00Z, not counting leap seconds.</li>
+        </ul>
+      </section>
+      <section anchor="text-safety">
+        <name>Text Safety</name>
+        <t>The following rules apply to the bytes of every JSON payload, member names included:</t>
+        <ol>
+          <li>The text is well-formed UTF-8. Overlong encodings, surrogates, and values above U+10FFFF are refused.</li>
+          <li>There are no control characters: U+0000 to U+001F and U+007F to U+009F.</li>
+          <li>There are no bidirectional controls: U+061C, U+200E, U+200F, U+202A to U+202E, and U+2066 to U+2069.</li>
+          <li>There are no invisible or formatting characters: U+00AD, U+034F, U+180E, U+200B to U+200D, U+2028, U+2029, U+2060 to U+2064, U+FEFF, U+FFF9 to U+FFFB, and U+E0000 to U+E007F.</li>
+          <li>The only space is U+0020. U+00A0, U+1680, U+2000 to U+200A, U+202F, U+205F, and U+3000 are refused.</li>
+          <li>There are no private-use characters or noncharacters: U+E000 to U+F8FF, U+FDD0 to U+FDEF, U+F0000 to U+10FFFF, and the last two code points of every plane.</li>
+        </ol>
+        <t>The only escape sequences permitted in a string are <tt>\"</tt> and <tt>\\</tt>. The canonical form escapes nothing else except control characters, which are refused, so any other escape could only hide a refused character.</t>
+        <t>Software that composes content <bcp14>SHOULD</bcp14> normalize strings to Unicode Normalization Form C <xref target="UAX15"/> before they are signed. A reader <bcp14>MUST NOT</bcp14> reject a file because a string is not in that form. A registry contract cannot check it, so a minted file can contain such a string.</t>
+      </section>
+      <section anchor="cont">
+        <name>CONT: Content Layer</name>
+        <t><xref target="cont-example"/> shows a content layer, formatted for reading and wrapped as described in <xref target="RFC8792"/>. In a file it is in canonical form.</t>
+        <figure anchor="cont-example">
+          <name>Content Layer</name>
+          <sourcecode type="json"><![CDATA[
+=============== NOTE: '\' line wrapping per RFC 8792 ================
+
+{
+  "version": "1.1",
+  "type": "address",
+  "chain": {
+    "name": "ethereum",
+    "chainId": 1,
+    "network": "mainnet"
+  },
+  "resource": {
+    "identifier": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "name": "Example Treasury",
+    "alias": "example-treasury.nota",
+    "description": "Example receive address for the v1.1 container \
+test vector"
+  },
+  "issuer": {
+    "account": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "name": "Example Labs",
+    "entityType": "organization"
+  },
+  "metadataHash": "0xfec7845fe0e94f248568afe4d26e53b1\
+c6cfbd643d12afdad01a8f6481a68604",
+  "supersedes": "0x00000000000000000000000000000000\
+00000000000000000000000000000000",
+  "issuedAt": 1795564800,
+  "expiresAt": 0
+}
+]]></sourcecode>
+        </figure>
+        <table anchor="cont-members">
+          <name>Members of the Content Layer</name>
+          <thead>
+            <tr><th>Member</th><th>Limit</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>version</td><td/><td>The string "1.1"</td></tr>
+            <tr><td>type</td><td>32</td><td>Resource type name (<xref target="resource-types"/>)</td></tr>
+            <tr><td>chain.name</td><td>32</td><td>Name of the resource's chain. One or more of a-z, 0-9, and "-"</td></tr>
+            <tr><td>chain.chainId</td><td/><td>Chain ID of the resource's chain <xref target="EIP155"/>, or 0 for a chain that has none</td></tr>
+            <tr><td>chain.network</td><td>16</td><td>"mainnet", "testnet", or "devnet"</td></tr>
+            <tr><td>resource.identifier</td><td>256</td><td>The identifier (<xref target="resource-types"/>)</td></tr>
+            <tr><td>resource.name</td><td>64</td><td>Display name, or empty</td></tr>
+            <tr><td>resource.alias</td><td>68</td><td>Alias registered with the mint, or empty</td></tr>
+            <tr><td>resource.description</td><td>512</td><td>Display text, or empty</td></tr>
+            <tr><td>issuer.account</td><td/><td>Address of the account that signs the content</td></tr>
+            <tr><td>issuer.name</td><td>64</td><td>Display name, or empty</td></tr>
+            <tr><td>issuer.entityType</td><td/><td>"", "individual", or "organization"</td></tr>
+            <tr><td>metadataHash</td><td/><td>keccak256 of the META payload, or the zero hash if there is no META</td></tr>
+            <tr><td>supersedes</td><td/><td>notaId of the file this one replaces, or the zero hash</td></tr>
+            <tr><td>issuedAt</td><td/><td>Time at which the issuer signed</td></tr>
+            <tr><td>expiresAt</td><td/><td>Time after which the file is no longer valid, or 0 for no expiry</td></tr>
+          </tbody>
+        </table>
+        <t>Limits are in bytes of UTF-8. The whole content layer is public (<xref target="sec-privacy"/>).</t>
+        <t>A non-empty alias consists of 1 to 63 characters from a-z, 0-9, and "-", neither beginning nor ending with "-", followed by ".nota".</t>
+        <t>The display strings are resource.name, resource.description, and issuer.name. A display string:</t>
+        <ul>
+          <li><bcp14>MUST NOT</bcp14> begin or end with a space or contain two consecutive spaces;</li>
+          <li><bcp14>MUST NOT</bcp14> contain "://"; and</li>
+          <li><bcp14>MUST NOT</bcp14> contain "0x" or "0X" followed by eight or more hexadecimal digits.</li>
+        </ul>
+        <t>These rules keep a link, or a second address that differs from the identifier, out of text that is shown to a person.</t>
+      </section>
+      <section anchor="resource-types">
+        <name>Resource Types and Identifiers</name>
+        <table anchor="resource-types-table">
+          <name>Resource Types</name>
+          <thead>
+            <tr><th>Type name</th><th>Type ID</th><th>Identifier when chainId is greater than 0</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>address</td><td>0</td><td>An address with the checksum of <xref target="EIP55"/></td></tr>
+            <tr><td>transaction</td><td>1</td><td>"0x" and 64 lowercase hexadecimal digits</td></tr>
+            <tr><td>contract</td><td>2</td><td>As for address</td></tr>
+            <tr><td>ipfs</td><td>3</td><td>See below</td></tr>
+            <tr><td>nft</td><td>4</td><td>A checksummed address, "/", and a decimal token ID of at most 2<sup>256</sup> - 1 with no leading zeros</td></tr>
+            <tr><td>metadata</td><td>5</td><td>See below</td></tr>
+          </tbody>
+        </table>
+        <t>For address, transaction, contract, and nft, when chainId is 0, the identifier is 1 to 128 characters in the range U+0021 to U+007E. For ipfs, with any chainId, it is a bare content identifier <xref target="CID"/>: version 0 in base58btc, or version 1 in lowercase base32. For metadata, with any chainId, it is a URI <xref target="RFC3986"/> with a lowercase scheme, in characters from U+0021 to U+007E.</t>
+        <t>A registry can assign further type names and IDs. A reader that does not know the ID of a type cannot compute resourceId (<xref target="resourceid"/>) and <bcp14>MUST</bcp14> reject the file as unsupported.</t>
+      </section>
+      <section anchor="meta">
+        <name>META: Metadata</name>
+        <t>META holds a JSON object of further detail about the resource. Its members depend on the resource type and are not defined here. A reader <bcp14>MUST</bcp14> treat them as untrusted data, and <bcp14>MUST</bcp14> ignore members it does not understand.</t>
+        <t>The member name "controlProof" is reserved for a proof, made with the resource's own key, that its controller authorizes the issuer. This document does not define its evaluation.</t>
+      </section>
+      <section anchor="sign">
+        <name>SIGN: Issuer Signature</name>
+        <table anchor="sign-members">
+          <name>Members of SIGN</name>
+          <thead>
+            <tr><th>Member</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>scheme</td><td>"eip712-secp256k1" or "erc1271"</td></tr>
+            <tr><td>signature</td><td>The signature</td></tr>
+            <tr><td>signer</td><td>The issuer's address. It <bcp14>MUST</bcp14> equal issuer.account.</td></tr>
+          </tbody>
+        </table>
+        <t>With "eip712-secp256k1", the signature is a 65-byte ECDSA signature over notaId on the curve secp256k1 <xref target="SEC2"/>. It is encoded as r (32 bytes), s (32 bytes), and v (1 byte). The value of s <bcp14>MUST</bcp14> be at most half the order of the curve, and v <bcp14>MUST</bcp14> be 27 or 28.</t>
+        <t>With "erc1271", the issuer is a contract account. The signature is the byte string that the account's isValidSignature function <xref target="ERC1271"/> accepted for notaId at the mint.</t>
+      </section>
+      <section anchor="rcpt">
+        <name>RCPT: Registry Receipt</name>
+        <table anchor="rcpt-members">
+          <name>Members of RCPT</name>
+          <thead>
+            <tr><th>Member</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>registry.chainId</td><td>Chain ID of the registry. It <bcp14>MUST</bcp14> be greater than 0.</td></tr>
+            <tr><td>registry.address</td><td>Address of the registry contract</td></tr>
+            <tr><td>notaId</td><td>Identity of the file (<xref target="notaid"/>)</td></tr>
+            <tr><td>resourceId</td><td>Identity of the resource (<xref target="resourceid"/>)</td></tr>
+            <tr><td>ruleset</td><td>Version of the rules the registry applied, at most 65535. This document describes ruleset 1.</td></tr>
+            <tr><td>controlProof</td><td>"self" or "claimed"</td></tr>
+            <tr><td>transactionHash</td><td>Hash of the mint transaction</td></tr>
+            <tr><td>blockNumber</td><td>Number of the block that includes the mint</td></tr>
+            <tr><td>logIndex</td><td>Index of the mint event in that block</td></tr>
+            <tr><td>mintedAt</td><td>Timestamp of that block</td></tr>
+          </tbody>
+        </table>
+        <t>controlProof is "self" when the registry established that the issuer controls the resource. Under ruleset 1 that is the case when the type is "address", chain.chainId is greater than 0, the identifier equals issuer.account, and either the scheme is "eip712-secp256k1" or chain.chainId equals registry.chainId. In every other case it is "claimed": the issuer asserts an association with the resource, and the registry did not check it.</t>
+        <t>Under ruleset 1, issuedAt is no more than 86,400 seconds before mintedAt and no more than 900 seconds after it, and expiresAt is either 0 or later than mintedAt.</t>
+        <t>The receipt is a locator. It proves nothing by itself.</t>
+      </section>
+      <section anchor="stat">
+        <name>STAT: Status Snapshot</name>
+        <table anchor="stat-members">
+          <name>Members of STAT</name>
+          <thead>
+            <tr><th>Member</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>asOfBlock</td><td>Block at which the registry was queried</td></tr>
+            <tr><td>asOfTime</td><td>Timestamp of that block</td></tr>
+            <tr><td>status</td><td>"registered", "pending", "verified", "disputed", "revoked", or "superseded"</td></tr>
+            <tr><td>level</td><td>"basic", "enhanced", "institutional", or ""</td></tr>
+            <tr><td>requestId</td><td>Identifier of the verification request, or 0</td></tr>
+            <tr><td>approvals</td><td>Attestations in favor, or 0</td></tr>
+            <tr><td>rejections</td><td>Attestations against, or 0</td></tr>
+            <tr><td>transactionHash</td><td>Hash of the transaction that resolved the request, or ""</td></tr>
+          </tbody>
+        </table>
+        <t>The last five members describe the most recently resolved verification request. When there is none, all five are empty. Otherwise level and transactionHash are not empty. A snapshot whose status is "verified" <bcp14>MUST</bcp14> describe a request.</t>
+        <t>asOfBlock <bcp14>MUST NOT</bcp14> be lower than blockNumber in RCPT, and asOfTime <bcp14>MUST NOT</bcp14> be earlier than mintedAt. When a file holds several snapshots, the one with the highest asOfBlock is current. If two are equal, the later one in the file is current.</t>
+        <t>A snapshot is a cache and not a proof. It is not signed.</t>
+      </section>
+    </section>
+    <section anchor="identifiers">
+      <name>Identifiers</name>
+      <section anchor="notaid">
+        <name>notaId</name>
+        <t>notaId identifies a file. It is the EIP-712 signing digest <xref target="EIP712"/> of the content layer. The primary type is Nota:</t>
+        <figure anchor="eip712-types">
+          <name>EIP-712 Type Encoding</name>
+          <sourcecode><![CDATA[
+=============== NOTE: '\' line wrapping per RFC 8792 ================
+
+Nota(string version,string type,Chain chain,Resource resource,\
+Issuer issuer,bytes32 metadataHash,bytes32 supersedes,\
+uint64 issuedAt,uint64 expiresAt)\
+Chain(string name,uint256 chainId,string network)\
+Issuer(address account,string name,string entityType)\
+Resource(string identifier,string name,string alias,\
+string description)
+]]></sourcecode>
+        </figure>
+        <t>The domain separator has the members name, which is "Notareum"; version, which is "1.1"; chainId, which is registry.chainId; and verifyingContract, which is registry.address. Then:</t>
+        <sourcecode type="pseudocode"><![CDATA[
+notaId = keccak256(0x1901 || domainSeparator || hashStruct(Nota))
+]]></sourcecode>
+        <t>The hash is computed over typed values and not over the JSON text. The domain names one registry deployment, so a signed request cannot be replayed on another.</t>
+      </section>
+      <section anchor="resourceid">
+        <name>resourceId</name>
+        <t>resourceId identifies the resource. Several files can describe the same resource.</t>
+        <sourcecode type="pseudocode"><![CDATA[
+resourceId = keccak256(typeId || chainId || identifier)
+]]></sourcecode>
+        <t>Here typeId is the Type ID of <xref target="resource-types-table"/> as 1 byte, chainId is chain.chainId as a 32-byte integer, and identifier is the bytes of resource.identifier.</t>
+      </section>
+    </section>
+    <section anchor="processing">
+      <name>Reading a File</name>
+      <section anchor="strict-parsing">
+        <name>Strict Parsing</name>
+        <t>A reader starts from the final 64 bytes, checks that trailer, and follows prevTrailer back to revision 0. It then uses each XREF to account for every byte of the file.</t>
+        <t>A reader <bcp14>MUST</bcp14> reject the file if any of these conditions holds:</t>
+        <ul>
+          <li>The magic number, a CRC, a trailer's size or digest, or the end-of-file marker does not match, or a bit of flags is set.</li>
+          <li>A byte belongs to no structure, two structures overlap, or data follows the final trailer.</li>
+          <li>Revision numbers do not increase by 1 from 0, or prevTrailer does not point at the trailer of the previous revision.</li>
+          <li>An object number is repeated, out of order, or not the number this document requires.</li>
+          <li>An XREF entry disagrees with the object it points to.</li>
+          <li>A critical object type is unknown, an object appears in a revision where it is not permitted, or a required object is missing or repeated.</li>
+          <li>A payload breaks a rule of <xref target="payloads"/>, including the rules for identifiers, aliases, and display strings, and the rules that ruleset 1 sets for controlProof, issuedAt, and expiresAt.</li>
+          <li>A limit in <xref target="limits"/> is exceeded.</li>
+        </ul>
+        <t>A container can be written by hand, so these checks cannot be left to the registry. A reader that skipped one could show content that no registry would have accepted.</t>
+        <t>There is no lenient mode. A reader <bcp14>MUST NOT</bcp14> repair a malformed file, load part of it, or show its content.</t>
+      </section>
+      <section anchor="trust">
+        <name>Establishing Trust</name>
+        <t>A reader establishes trust in this order:</t>
+        <ol>
+          <li>Parse the file strictly, as described in <xref target="strict-parsing"/>.</li>
+          <li>Compute notaId, resourceId, and the hash of the META payload. Compare them with RCPT and with metadataHash.</li>
+          <li>For "eip712-secp256k1", recover the signer from the signature and notaId, and compare it with issuer.account. For "erc1271", the signature cannot be checked offline, and the reader relies on step 5.</li>
+          <li>Compare registry.chainId and registry.address with the reader's own list of trusted registry deployments. A reader <bcp14>MUST NOT</bcp14> query a registry, or extend trust to it, because a file names it.</li>
+          <li>Query that registry for the record of notaId (<xref target="registry"/>). The record <bcp14>MUST</bcp14> exist, and its issuer and resourceId <bcp14>MUST</bcp14> match the file.</li>
+        </ol>
+        <t>If step 1, 2, 3, or 4 fails, or if the registry answers step 5 and the record is missing or does not match, the file is invalid.</t>
+        <t>Steps 1 to 4 need no network. They show that the file is well formed and that the issuer's key signed it, or, for "erc1271", that it claims to be signed. They do not show that it was minted. Only step 5 shows that.</t>
+      </section>
+      <section anchor="states">
+        <name>Presenting a File</name>
+        <t>A reader that presents a file <bcp14>MUST</bcp14> present it in one of the following states, and <bcp14>MUST NOT</bcp14> present a stronger state than it has established.</t>
+        <table anchor="states-table">
+          <name>States of a File</name>
+          <thead>
+            <tr><th>State</th><th>Condition</th><th>Presentation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Invalid</td><td>A check in <xref target="trust"/> failed</td><td>Refuse to load the file.</td></tr>
+            <tr><td>Unconfirmed</td><td>Steps 1 to 4 passed, and step 5 was not completed</td><td>"Not confirmed", whatever an annex says</td></tr>
+            <tr><td>Registered</td><td>The status in the record is REGISTERED or PENDING</td><td>Registered, and not verified</td></tr>
+            <tr><td>Verified</td><td>The status is VERIFIED</td><td>Verified, with the level</td></tr>
+            <tr><td>Warning</td><td>The status is DISPUTED, REVOKED, or SUPERSEDED, or expiresAt has passed</td><td>A prominent warning</td></tr>
+          </tbody>
+        </table>
+        <t>If more than one state applies, Warning takes precedence over Registered and Verified. A reader <bcp14>MUST NOT</bcp14> offer the resource of a file in the Warning state as the destination of a transaction unless the user explicitly overrides the warning.</t>
+        <t>A reader <bcp14>MUST</bcp14> present "self" and "claimed" differently. A registered file whose controlProof is "claimed" could have been minted by anyone.</t>
+        <t>A reader that is offline <bcp14>MAY</bcp14> show a status snapshot if it labels it with its asOfTime. The state remains Unconfirmed.</t>
+      </section>
+      <section anchor="labels">
+        <name>Labelling and Identification</name>
+        <t>A media type label or a file extension is a hint. A reader <bcp14>MUST</bcp14> identify a file by its magic number and apply this section in full, whatever label the file arrived with. A reader <bcp14>SHOULD NOT</bcp14> refuse a file only because it was labelled "application/octet-stream".</t>
+        <t>An HTTP server <bcp14>SHOULD</bcp14> send the field "X-Content-Type-Options: nosniff" <xref target="FETCH"/> with a .nota file.</t>
+      </section>
+    </section>
+    <section anchor="registry">
+      <name>Registry Interface</name>
+      <t>A reader uses one function of the registry. It is given here in Solidity, and it is called with the contract ABI encoding <xref target="ABI"/>.</t>
+      <figure anchor="registry-interface">
+        <name>Registry Query</name>
+        <sourcecode type="solidity"><![CDATA[
+enum NotaStatus {
+  REGISTERED, PENDING, VERIFIED, DISPUTED, REVOKED, SUPERSEDED
+}
+enum VerificationLevel { BASIC, ENHANCED, INSTITUTIONAL }
+enum ControlProof { CLAIMED, SELF }
+
+struct NotaRecord {
+  bytes32 resourceId;
+  address issuer;
+  bytes32 metadataHash;
+  bytes32 supersedes;
+  bytes32 supersededBy;
+  NotaStatus status;
+  VerificationLevel level;
+  ControlProof controlProof;
+  uint16 ruleset;
+  uint64 mintedAt;
+  uint64 expiresAt;
+  uint64 updatedAt;
+}
+
+function getNota(bytes32 notaId)
+  external view returns (NotaRecord memory);
+]]></sourcecode>
+      </figure>
+      <t>For a notaId that was never minted, getNota returns a record in which every field is zero. The value 0 of status is REGISTERED. A reader <bcp14>MUST</bcp14> therefore check that issuer is not the zero address before it uses any other field.</t>
+      <t>The meanings of the status values are:</t>
+      <dl>
+        <dt>REGISTERED:</dt>
+        <dd>The file was minted. The registry checked its form and its signature, and not whether its statement is true.</dd>
+        <dt>PENDING:</dt>
+        <dd>A request to verify the file is open.</dd>
+        <dt>VERIFIED:</dt>
+        <dd>The registry's verification process approved the file at the level given. How a registry verifies files is outside the scope of this document.</dd>
+        <dt>DISPUTED:</dt>
+        <dd>A report against the file is open.</dd>
+        <dt>REVOKED:</dt>
+        <dd>The file was revoked. This is final.</dd>
+        <dt>SUPERSEDED:</dt>
+        <dd>The issuer replaced the file with the one named by supersededBy. This is final.</dd>
+      </dl>
+    </section>
+    <section anchor="iana">
+      <name>IANA Considerations</name>
+      <t>IANA is requested to register the following media type in the "Media Types" registry, in accordance with <xref target="RFC6838"/>.</t>
+      <dl newline="true">
+        <dt>Type name:</dt>
+        <dd>application</dd>
+        <dt>Subtype name:</dt>
+        <dd>nota</dd>
+        <dt>Required parameters:</dt>
+        <dd>N/A</dd>
+        <dt>Optional parameters:</dt>
+        <dd>N/A</dd>
+        <dt>Encoding considerations:</dt>
+        <dd>binary</dd>
+        <dt>Security considerations:</dt>
+        <dd>See <xref target="security"/> of RFC XXXX.</dd>
+        <dt>Interoperability considerations:</dt>
+        <dd>The header carries a major and a minor version, and a reader rejects a major version it does not implement. An earlier format that used the same file extension was JSON text. Those documents are not instances of this media type. Their first byte is 0x7B, where this format has 0x89.</dd>
+        <dt>Published specification:</dt>
+        <dd>RFC XXXX</dd>
+        <dt>Applications that use this media type:</dt>
+        <dd>Wallets, exchanges, custody platforms, block explorers, and other software that exchanges descriptions of blockchain resources.</dd>
+        <dt>Fragment identifier considerations:</dt>
+        <dd>N/A</dd>
+        <dt>Additional information:</dt>
+        <dd>
+          <dl>
+            <dt>Deprecated alias names for this type:</dt>
+            <dd>application/vnd.notareum.nota</dd>
+            <dt>Magic number(s):</dt>
+            <dd>89 4E 4F 54 41 0D 0A 1A 0A (hexadecimal) at offset 0</dd>
+            <dt>File extension(s):</dt>
+            <dd>.nota</dd>
+            <dt>Macintosh file type code(s):</dt>
+            <dd>N/A. The Uniform Type Identifier is com.notareum.nota, which conforms to public.data.</dd>
+          </dl>
+        </dd>
+        <dt>Person and email address to contact for further information:</dt>
+        <dd>See the Authors' Addresses section of RFC XXXX.</dd>
+        <dt>Intended usage:</dt>
+        <dd>COMMON</dd>
+        <dt>Restrictions on usage:</dt>
+        <dd>N/A</dd>
+        <dt>Author:</dt>
+        <dd>See the Authors' Addresses section of RFC XXXX.</dd>
+        <dt>Change controller:</dt>
+        <dd>IETF</dd>
+      </dl>
+      <t>RFC Editor: please replace "RFC XXXX" with the number of this document, and remove this paragraph.</t>
+    </section>
+    <section anchor="security">
+      <name>Security Considerations</name>
+      <t>A recipient may send funds to the address in a .nota file. An attacker gains by making a reader show something other than what was signed, or show more confidence in a file than it deserves.</t>
+      <section anchor="sec-active">
+        <name>Active Content and External References</name>
+        <t>The format has no scripts, macros, actions, or embedded files, and it does not use compression or encryption. Nothing outside the file is needed to parse it. URLs can appear in metadata, and in the identifier of a resource of type "metadata". A reader <bcp14>MUST NOT</bcp14> dereference them without a user action.</t>
+      </section>
+      <section anchor="sec-parsing">
+        <name>Differences between Parsers</name>
+        <t>Attacks on signed PDF files have used the fact that a signed document can be extended, or read in more than one way, so that a viewer shows content that was not signed <xref target="PDFSIG"/> <xref target="SHADOW"/>. This format closes those routes by its structure: object numbers are never reused, the objects that carry content appear only in revision 0, every byte belongs to exactly one structure, and every JSON payload has one serialization. The protection holds only if readers reject every deviation. A reader that tolerates one reopens the attack.</t>
+        <t>Lengths and offsets in the container are supplied by whoever wrote the file. A reader has to check each one against the size of the file before using it, taking care that sums of 32-bit values do not overflow. The limits in <xref target="limits"/> bound the work that a hostile file can cause.</t>
+        <t>The security considerations of <xref target="RFC8259"/> and <xref target="RFC8785"/> apply to the JSON payloads.</t>
+      </section>
+      <section anchor="sec-receipts">
+        <name>Forged Receipts and Hostile Registries</name>
+        <t>Anyone can write a container with a fabricated receipt, or deploy a contract that reports every file as verified and name it in a file. For this reason a reader shows nothing stronger than "Not confirmed" before it has queried the registry, and it queries only registries it already trusts. How a reader obtains its list of trusted registries is as sensitive as the choice of root certificates in a TLS client.</t>
+        <t>The answer to a query is only as reliable as the node that gives it. A reader that depends on a single third-party node trusts that node to report the state of the chain. It can reduce that trust by running its own node, comparing several, or checking state proofs.</t>
+        <t>A receipt can name a block that is later removed by a chain reorganization. Software that writes a file <bcp14>MUST</bcp14> wait until the mint is final, or, where finality is probabilistic, until it has a number of confirmations suited to the chain.</t>
+      </section>
+      <section anchor="sec-truth">
+        <name>Registration Is Not Endorsement</name>
+        <t>Minting is open to anyone. A well-formed, correctly signed, and registered file can describe a fraudulent address or impersonate an organization. issuer.name and issuer.entityType are claims by the issuer. A reader <bcp14>MUST NOT</bcp14> describe a file as verified, safe, or trusted because it is registered.</t>
+        <t>The rules in <xref target="text-safety"/> and <xref target="cont"/> remove some means of deception, such as a right-to-left override that reorders the characters of an address on screen. They do not prevent the use of look-alike letters from different scripts. A reader <bcp14>SHOULD</bcp14> show the identifier itself wherever a user relies on it, and not only its name.</t>
+      </section>
+      <section anchor="sec-stale">
+        <name>Stale Status</name>
+        <t>A status snapshot is unsigned, can be fabricated, and can be out of date even when it was accurate at the time of writing. A file can be revoked after it was received. A reader needs to query the registry close to the time at which the file is relied on.</t>
+      </section>
+      <section anchor="sec-integrity">
+        <name>Integrity and Authenticity</name>
+        <t>CRC-32 values and trailer digests detect accidental damage. Anyone can compute them, and they give no protection against an attacker. Authenticity comes from the issuer's signature and the record in the registry. The signature covers the content layer and, through metadataHash, the metadata. It does not cover RCPT or any annex.</t>
+        <t>ECDSA on secp256k1 is not secure against an attacker with a cryptographically relevant quantum computer. The scheme member allows another scheme to be defined.</t>
+      </section>
+      <section anchor="sec-privacy">
+        <name>Privacy</name>
+        <t>Minting publishes the content layer and the metadata on a blockchain, permanently. Revocation marks the record and erases nothing. An issuer <bcp14>MUST NOT</bcp14> place personal data or secrets in a file.</t>
+        <t>A file links an account to a name, and may let an observer associate that account's other transactions with the named party. A file that is sent to a particular recipient can reveal a relationship between two parties, and so can a query about that file to a third-party node. Files <bcp14>SHOULD</bcp14> be transferred over a confidential channel such as TLS.</t>
+      </section>
+    </section>
+  </middle>
+  <back>
+    <references>
+      <name>References</name>
+      <references anchor="normative">
+        <name>Normative References</name>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.1952.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.2119.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.3629.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.3986.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.6838.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8174.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8259.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8785.xml"/>
+        <reference anchor="ABI" target="https://docs.soliditylang.org/en/latest/abi-spec.html">
+          <front>
+            <title>Contract ABI Specification</title>
+            <author><organization>The Solidity Authors</organization></author>
+          </front>
+        </reference>
+        <reference anchor="CID" target="https://github.com/multiformats/cid">
+          <front>
+            <title>CID (Content IDentifier) Specification</title>
+            <author><organization>Multiformats</organization></author>
+          </front>
+        </reference>
+        <reference anchor="EIP55" target="https://eips.ethereum.org/EIPS/eip-55">
+          <front>
+            <title>ERC-55: Mixed-case checksum address encoding</title>
+            <author fullname="Vitalik Buterin" initials="V." surname="Buterin"/>
+            <author fullname="Alex Van de Sande" initials="A." surname="Van de Sande"/>
+            <date year="2016" month="January"/>
+          </front>
+          <refcontent>Ethereum Improvement Proposals, no. 55</refcontent>
+        </reference>
+        <reference anchor="EIP712" target="https://eips.ethereum.org/EIPS/eip-712">
+          <front>
+            <title>EIP-712: Typed structured data hashing and signing</title>
+            <author fullname="Remco Bloemen" initials="R." surname="Bloemen"/>
+            <author fullname="Leonid Logvinov" initials="L." surname="Logvinov"/>
+            <author fullname="Jacob Evans" initials="J." surname="Evans"/>
+            <date year="2017" month="September"/>
+          </front>
+          <refcontent>Ethereum Improvement Proposals, no. 712</refcontent>
+        </reference>
+        <reference anchor="ERC1271" target="https://eips.ethereum.org/EIPS/eip-1271">
+          <front>
+            <title>ERC-1271: Standard Signature Validation Method for Contracts</title>
+            <author fullname="Francisco Giordano" initials="F." surname="Giordano"/>
+            <author fullname="Matt Condon" initials="M." surname="Condon"/>
+            <author fullname="Philippe Castonguay" initials="P." surname="Castonguay"/>
+            <author fullname="Amir Bandeali" initials="A." surname="Bandeali"/>
+            <author fullname="Jorge Izquierdo" initials="J." surname="Izquierdo"/>
+            <author fullname="Bertrand Masius" initials="B." surname="Masius"/>
+            <date year="2018" month="July"/>
+          </front>
+          <refcontent>Ethereum Improvement Proposals, no. 1271</refcontent>
+        </reference>
+        <reference anchor="KECCAK" target="https://keccak.team/files/Keccak-reference-3.0.pdf">
+          <front>
+            <title>The Keccak reference</title>
+            <author fullname="Guido Bertoni" initials="G." surname="Bertoni"/>
+            <author fullname="Joan Daemen" initials="J." surname="Daemen"/>
+            <author fullname="Michaël Peeters" asciiFullname="Michael Peeters" initials="M." surname="Peeters"/>
+            <author fullname="Gilles Van Assche" initials="G." surname="Van Assche"/>
+            <date year="2011" month="January"/>
+          </front>
+          <refcontent>Version 3.0</refcontent>
+        </reference>
+        <reference anchor="SEC2" target="https://www.secg.org/sec2-v2.pdf">
+          <front>
+            <title>SEC 2: Recommended Elliptic Curve Domain Parameters</title>
+            <author><organization>Standards for Efficient Cryptography Group</organization></author>
+            <date year="2010" month="January"/>
+          </front>
+          <refcontent>Version 2.0</refcontent>
+        </reference>
+        <reference anchor="UAX15" target="https://www.unicode.org/reports/tr15/">
+          <front>
+            <title>Unicode Normalization Forms</title>
+            <author><organization>Unicode Consortium</organization></author>
+          </front>
+          <seriesInfo name="Unicode Standard Annex" value="#15"/>
+        </reference>
+      </references>
+      <references anchor="informative">
+        <name>Informative References</name>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.2083.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.4648.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.7942.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8792.xml"/>
+        <xi:include href="https://bib.ietf.org/public/rfc/bibxml3/reference.I-D.ietf-mediaman-6838bis.xml"/>
+        <reference anchor="EIP155" target="https://eips.ethereum.org/EIPS/eip-155">
+          <front>
+            <title>EIP-155: Simple replay attack protection</title>
+            <author fullname="Vitalik Buterin" initials="V." surname="Buterin"/>
+            <date year="2016" month="October"/>
+          </front>
+          <refcontent>Ethereum Improvement Proposals, no. 155</refcontent>
+        </reference>
+        <reference anchor="FETCH" target="https://fetch.spec.whatwg.org/">
+          <front>
+            <title>Fetch</title>
+            <author><organization>WHATWG</organization></author>
+          </front>
+          <refcontent>WHATWG Living Standard</refcontent>
+        </reference>
+        <reference anchor="PDFSIG" target="https://doi.org/10.1145/3319535.3339812">
+          <front>
+            <title>1 Trillion Dollar Refund: How To Spoof PDF Signatures</title>
+            <author fullname="Vladislav Mladenov" initials="V." surname="Mladenov"/>
+            <author fullname="Christian Mainka" initials="C." surname="Mainka"/>
+            <author fullname="Karsten Meyer zu Selhausen" initials="K." surname="Meyer zu Selhausen"/>
+            <author fullname="Martin Grothe" initials="M." surname="Grothe"/>
+            <author fullname="Jörg Schwenk" asciiFullname="Joerg Schwenk" initials="J." surname="Schwenk"/>
+            <date year="2019" month="November"/>
+          </front>
+          <seriesInfo name="DOI" value="10.1145/3319535.3339812"/>
+          <refcontent>Proceedings of the 2019 ACM SIGSAC Conference on Computer and Communications Security</refcontent>
+        </reference>
+        <reference anchor="SHADOW" target="https://doi.org/10.14722/ndss.2021.24117">
+          <front>
+            <title>Shadow Attacks: Hiding and Replacing Content in Signed PDFs</title>
+            <author fullname="Christian Mainka" initials="C." surname="Mainka"/>
+            <author fullname="Vladislav Mladenov" initials="V." surname="Mladenov"/>
+            <author fullname="Simon Rohlmann" initials="S." surname="Rohlmann"/>
+            <date year="2021"/>
+          </front>
+          <seriesInfo name="DOI" value="10.14722/ndss.2021.24117"/>
+          <refcontent>Proceedings 2021 Network and Distributed System Security Symposium</refcontent>
+        </reference>
+      </references>
+    </references>
+    <section anchor="test-vector">
+      <name>Test Vector</name>
+      <t><xref target="vector-file"/> is a complete file of 1,521 bytes in base64 <xref target="RFC4648"/>. It holds the content layer of <xref target="cont-example"/>, metadata, a signature, and a receipt, and it has no annex. Its signing key is a published test key. Its registry address, block, and transaction hash are placeholders, and the file was never minted. A reader is expected to accept it in steps 1 to 3 of <xref target="trust"/>.</t>
+      <figure anchor="vector-file">
+        <name>Example File in Base64</name>
+        <sourcecode type="base64"><![CDATA[
+iU5PVEENChoKAQEAOsVZRENPTlQAAAABAAACaHsiY2hhaW4iOnsiY2hhaW5JZCI6
+MSwibmFtZSI6ImV0aGVyZXVtIiwibmV0d29yayI6Im1haW5uZXQifSwiZXhwaXJl
+c0F0IjowLCJpc3N1ZWRBdCI6MTc5NTU2NDgwMCwiaXNzdWVyIjp7ImFjY291bnQi
+OiIweGYzOUZkNmU1MWFhZDg4RjZGNGNlNmFCODgyNzI3OWNmZkZiOTIyNjYiLCJl
+bnRpdHlUeXBlIjoib3JnYW5pemF0aW9uIiwibmFtZSI6IkV4YW1wbGUgTGFicyJ9
+LCJtZXRhZGF0YUhhc2giOiIweGZlYzc4NDVmZTBlOTRmMjQ4NTY4YWZlNGQyNmU1
+M2IxYzZjZmJkNjQzZDEyYWZkYWQwMWE4ZjY0ODFhNjg2MDQiLCJyZXNvdXJjZSI6
+eyJhbGlhcyI6ImV4YW1wbGUtdHJlYXN1cnkubm90YSIsImRlc2NyaXB0aW9uIjoi
+RXhhbXBsZSByZWNlaXZlIGFkZHJlc3MgZm9yIHRoZSB2MS4xIGNvbnRhaW5lciB0
+ZXN0IHZlY3RvciIsImlkZW50aWZpZXIiOiIweGYzOUZkNmU1MWFhZDg4RjZGNGNl
+NmFCODgyNzI3OWNmZkZiOTIyNjYiLCJuYW1lIjoiRXhhbXBsZSBUcmVhc3VyeSJ9
+LCJzdXBlcnNlZGVzIjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw
+MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwidHlwZSI6ImFkZHJl
+c3MiLCJ2ZXJzaW9uIjoiMS4xIn3OGcefTUVUQQAAAAIAAAAVeyJ0YWdzIjpbInRy
+ZWFzdXJ5Il19sPhoxFNJR04AAAADAAAA5nsic2NoZW1lIjoiZWlwNzEyLXNlY3Ay
+NTZrMSIsInNpZ25hdHVyZSI6IjB4MDYyOGFjYjk4OWFjZjBkMTY3ODBhNjlhMGIw
+ZmM0ZWZjODAwOWY5MWMzMWYyNmVhOTkxM2RlOTk4ZjBiYzNkNDUzMWY5ZWYyOWQx
+YWY4ZTVlM2NjM2RhODhlMzE5YzNmNmIwMzYwOGZiYWIxNzM1ZWJkNTc5MDI5YWI4
+MDc2ZmQxYiIsInNpZ25lciI6IjB4ZjM5RmQ2ZTUxYWFkODhGNkY0Y2U2YUI4ODI3
+Mjc5Y2ZmRmI5MjI2NiJ9J+QogFJDUFQAAAAEAAABqnsiYmxvY2tOdW1iZXIiOjc2
+NTQzMjEsImNvbnRyb2xQcm9vZiI6InNlbGYiLCJsb2dJbmRleCI6NCwibWludGVk
+QXQiOjE3OTU1NjQ4MTIsIm5vdGFJZCI6IjB4NzQ4MjBlZTNiYjVjY2FmNjk2YzI3
+OTJmNjQ4YzRlNGM5MzFlYTM3NDE1YTM5NTZjMzgxNTkyZTAwZTQyZGE5NSIsInJl
+Z2lzdHJ5Ijp7ImFkZHJlc3MiOiIweDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw
+MDAwMDAwMDAwMDExMDEiLCJjaGFpbklkIjoxMTE1NTExMX0sInJlc291cmNlSWQi
+OiIweDVlNzg3NmY2YTc3NWM3YWE2NDk5ZWVlYTAyODEwYzkyNzg1NTQyNjNjNDU5
+NmU1ZDk4MGQzZWE5Y2U2NzM5ZjEiLCJydWxlc2V0IjoxLCJ0cmFuc2FjdGlvbkhh
+c2giOiIweGFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJh
+YmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIifXsPw6pYUkVGAAAABQAAAEQAAAAEQ09O
+VAAAAAEAAAAQAAACaE1FVEEAAAACAAACiAAAABVTSUdOAAAAAwAAAq0AAADmUkNQ
+VAAAAAQAAAOjAAABqlqwAa5UUkxSAAAAAAAABV0AAAAAAAAF8Wx2LBplGJYNjWVw
+0OA4qfLjkkBpHb+R4AZG6Oc4RXGbH021W05PVEFFT0YK
+]]></sourcecode>
+      </figure>
+      <table anchor="vector-structure">
+        <name>Structure of the Example File</name>
+        <thead>
+          <tr><th>Structure</th><th>Offset</th><th>Payload length</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Header</td><td>0</td><td/></tr>
+          <tr><td>CONT #1</td><td>16</td><td>616</td></tr>
+          <tr><td>META #2</td><td>648</td><td>21</td></tr>
+          <tr><td>SIGN #3</td><td>685</td><td>230</td></tr>
+          <tr><td>RCPT #4</td><td>931</td><td>426</td></tr>
+          <tr><td>XREF #5</td><td>1373</td><td>68</td></tr>
+          <tr><td>Trailer</td><td>1457</td><td/></tr>
+        </tbody>
+      </table>
+      <figure anchor="vector-values">
+        <name>Values Computed from the Example File</name>
+        <sourcecode><![CDATA[
+=============== NOTE: '\' line wrapping per RFC 8792 ================
+
+metadataHash = 0xfec7845fe0e94f248568afe4d26e53b1\
+c6cfbd643d12afdad01a8f6481a68604
+notaId       = 0x74820ee3bb5ccaf696c2792f648c4e4c\
+931ea37415a3956c381592e00e42da95
+resourceId   = 0x5e7876f6a775c7aa6499eeea02810c92\
+78554263c4596e5d980d3ea9ce6739f1
+]]></sourcecode>
+      </figure>
+    </section>
+    <section anchor="implementation-status" removeInRFC="true">
+      <name>Implementation Status</name>
+      <t>This section records the status of known implementations at the time of writing, in the manner of <xref target="RFC7942"/>. Listing an implementation here does not imply endorsement by the IETF.</t>
+      <dl newline="true">
+        <dt>Notareum TypeScript SDK (@notareum/sdk 2.x)</dt>
+        <dd>Reads, checks, and writes the format described here. The same code is kept as a separate library, @notareum/core. Source: <eref target="https://github.com/notareum/notareum-ts-sdk"/>. License: MIT.</dd>
+        <dt>Notareum registry contracts</dt>
+        <dd>Implement the registry side, including the interface in <xref target="registry"/>. Source: <eref target="https://github.com/notareum/contracts"/>.</dd>
+        <dt>Notareum dApp</dt>
+        <dd>A web application that mints, opens, and checks files, using the TypeScript SDK.</dd>
+      </dl>
+      <t>All of these come from the authors of this document. No independent implementation is known.</t>
+    </section>
+    <section anchor="open-issues" removeInRFC="true">
+      <name>Open Issues</name>
+      <ul>
+        <li>Path to registration. <xref target="RFC6838"/> requires an RFC for an IETF registration in the standards tree. <xref target="I-D.ietf-mediaman-6838bis"/>, if approved, would also let the designated experts register a "community format" that has several interoperable implementations and broad adoption. Which of these fits the format is to be discussed.</li>
+        <li>Subtype name. "nota" is a word in several languages. Reviewers may prefer a more specific name.</li>
+        <li>Dependence on one product. The EIP-712 domain name is the string "Notareum", and the registry interface is that of one project. Whether another registry can implement the format as it stands needs review.</li>
+        <li>Rulesets after ruleset 1. A file names the ruleset its content was checked against, and only ruleset 1 is defined. The Notareum protocol requires the specification of a later ruleset to state how readers treat its files. This document does not yet say what a reader does with a ruleset it does not implement.</li>
+      </ul>
+    </section>
+  </back>
+</rfc>
