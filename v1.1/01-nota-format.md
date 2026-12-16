@@ -29,7 +29,16 @@ It deliberately does not adopt PDF's syntax or its feature set. PDF's text-based
 | Apple UTI | `com.notareum.nota` (conforms to `public.data`) |
 | Legacy media type | `application/vnd.notareum.nota+json` (v1.0 JSON documents only) |
 
-The media type is in the vendor tree. IANA registration is to be filed alongside the v1.1 reference implementation.
+#### Media Type
+
+`application/vnd.notareum.nota` is in the vendor tree of [RFC 6838](https://www.rfc-editor.org/rfc/rfc6838). It has no parameters. The registration application is [`media-type/iana-registration.md`](media-type/iana-registration.md); it was submitted to IANA on 2026-12-15 and is awaiting review. [`media-type/`](media-type/) also holds definitions for web servers and operating systems.
+
+An Internet-Draft in [`internet-draft/`](internet-draft/) asks for the unprefixed name `application/nota`. That name is not registered, and files MUST NOT be labelled with it until it is.
+
+- A sender that labels a `.nota` file, in an HTTP `Content-Type` field or a mail attachment, SHOULD use this type. It MUST NOT use it for a draft or for a v1.0 document.
+- An HTTP server SHOULD send `X-Content-Type-Options: nosniff` with the file.
+- A label is a hint. A reader MUST identify a file by its magic number and apply every rule in [Reading a File](#reading-a-file), whatever media type or extension the file arrived with.
+- A reader SHOULD NOT refuse a file only because it was labelled `application/octet-stream`. Servers and mail systems that do not know the type use that label.
 
 ### Conventions
 
