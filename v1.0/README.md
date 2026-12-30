@@ -1,5 +1,7 @@
 # Notareum Protocol v1.0
 
+**Status: superseded by [v1.1](../v1.1/README.md).** These documents are kept as the record of v1.0, which the Python and Rust SDKs still implement.
+
 This directory contains the complete v1.0 protocol specifications.
 
 ## Documents
