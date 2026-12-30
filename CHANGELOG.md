@@ -6,6 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+Applies to v1.1. The file format, the consensus rules, and the economic parameters are unchanged.
+
+### Changed
+
+- Seven of the nine contracts are upgradeable, through ERC-1967 proxies and the UUPS pattern. `08-security.md` said that no contract was. The Conformance Gate and the access manager are still not proxies.
+- `03-verification.md` and `06-fee-model.md`: the quorums, thresholds, and verification fees, and `MAX_MINT_FEE`, are constants that no function sets. An upgrade can change them, and the text now says so.
+
+### Added
+
+- `07-governance.md`: `ROLE_UPGRADER` (role 8), `UPGRADE_DELAY` of at least 7 days and never shorter than `GATE_REPLACEMENT_DELAY`, and the rules an upgrade has to follow. Upgrades are a Category A decision.
+- `08-security.md`: threat T12 (malicious or faulty upgrade). Upgrades stay available while a contract is paused, and are not exempt from their delay in an emergency.
+
+`contracts/` defines the role and restricts `upgradeToAndCall` to it. The delay belongs to each grant of the role, so it is set by whoever deploys: the contracts do not enforce a minimum.
+
+---
+
 ## [1.1.0] -- 2026-12-29
 
 v1.1 is the active version of the protocol. It supersedes v1.0.
