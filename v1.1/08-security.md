@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This document specifies the Notareum security model: smart contract architecture, access control, identified threat vectors, mitigations, and emergency procedures. v1.1 adds the threats that come with a binary file format and with admitting content on-chain (T7 through T11).
+This document specifies the Notareum security model: smart contract architecture, access control, identified threat vectors, mitigations, and emergency procedures. v1.1 adds the threats that come with a binary file format and with admitting content on-chain (T7 through T11), and with upgradeable contracts (T12).
 
 ## Motivation
 
@@ -33,12 +33,24 @@ The protocol's on-chain components are organized into four groups:
 
 All contracts except `NotareumAccessManager` extend `AccessManaged` and delegate authorization to the central `NotareumAccessManager` instance.
 
+#### Upgradeability
+
+Seven of the nine contracts are upgradeable. Each is an implementation behind an ERC-1967 proxy that follows the UUPS pattern (ERC-1822): `NotareumNotaRegistry`, `NotareumVerificationEngine`, `NotareumNOTAToken`, `NotareumVeNOTA`, `NotareumValidatorStaking`, `NotareumFeeManager`, and `NotareumSlashingManager`. The address of a contract is the address of its proxy. It does not change in an upgrade, and neither does stored state.
+
+Two contracts are not upgradeable:
+
+- `NotareumConformanceGate` holds no state. It is replaced through `setConformanceGate`, so that every record names the ruleset that admitted it.
+- `NotareumAccessManager` authorizes every upgrade. It is replaced by moving each contract to a new manager with `updateAuthority`.
+
+Who may upgrade, and after what delay, is specified in [07-governance].
+
 ### Access Control Model
 
 See [07-governance] for role definitions. Function-level permissions are configured via `configureAllPermissions()`:
 
 | Contract | Function | Required Role |
 |---|---|---|
+| Every upgradeable contract | `upgradeToAndCall` | `ROLE_UPGRADER` (7-day execution delay) |
 | NOTAToken | `mint` | `ROLE_OPERATOR` |
 | NOTAToken | `burn` | `ROLE_OPERATOR` |
 | NOTAToken | `pause`/`unpause` | `ROLE_PAUSER` |
@@ -180,6 +192,7 @@ See [07-governance] for role definitions. Function-level permissions are configu
 - A ruleset MUST NOT relax the Content Safety Rules or the signature requirement.
 - Every denylist change is an event; removals require `ROLE_PROTOCOL_ADMIN`.
 - Existing records are never invalidated by a ruleset change.
+- An upgrade of the registry could bypass all of these, so upgrades carry at least the same delay (T12).
 
 #### T11 -- Registry Spam
 
@@ -192,6 +205,20 @@ See [07-governance] for role definitions. Function-level permissions are configu
 - An issuer holds at most one live file per resource.
 - Look-alike files are `REGISTERED` and `CLAIMED`; the canonical pointer and verification status are what readers and indexers rank by.
 
+#### T12 -- Malicious or Faulty Upgrade
+
+**Risk**: Whoever controls `ROLE_UPGRADER` installs an implementation that takes staked or locked NOTA, rewrites file records, or removes a limit. Or an honest upgrade corrupts stored state through an incompatible storage layout.
+**Probability**: Low.
+**Impact**: Critical -- an upgrade can change any rule of the contract it replaces, including its constants.
+
+**Mitigations**:
+- Upgrades have a role of their own with a 7-day execution delay, and the new source MUST be published and verified first ([07-governance]).
+- An upgrade is a public on-chain operation for the whole delay and can be cancelled during it.
+- The storage layout of a new implementation MUST be checked against the deployed one before the upgrade is scheduled.
+- An implementation contract MUST NOT be initializable on its own, and a proxy MUST be initialized in the transaction that creates it.
+
+**Known limitation**: The delay gives notice, and not always an exit. A stake takes 14 days to unbond and a veNOTA lock can run for four years, so a participant who objects to an upgrade cannot always withdraw before a 7-day delay ends. An `UPGRADE_DELAY` longer than the unbonding period closes this gap for stakers.
+
 ### Privacy
 
 Minting publishes the full content layer and metadata in calldata and event logs. This is permanent and is not undone by revocation. Issuers MUST NOT include personal data or anything confidential. A private-mint mode, in which the issuer proves conformance without revealing content, is future work.
@@ -202,7 +229,7 @@ Minting publishes the full content layer and metadata in calldata and event logs
 
 All protocol contracts expose a `pause()` function restricted to `ROLE_PAUSER`. When paused:
 - `mint`, `requestVerification`, `submitAttestation`, `reportNota`, `stake`, `requestUnstake`, `createLock`, and all other state-changing operations MUST revert.
-- Configuration functions, including `setConformanceGate` and the denylist, MUST remain callable while paused, since the incident procedure depends on them.
+- Configuration functions, including `setConformanceGate` and the denylist, and `upgradeToAndCall` MUST remain callable while paused, since the incident procedure depends on them.
 - While the registry is paused no `.nota` file can be created. Pausing is therefore a halt of the protocol's primary function and SHOULD be as brief as the incident allows.
 - Read operations MUST remain available.
 
@@ -217,11 +244,9 @@ All protocol contracts expose a `pause()` function restricted to `ROLE_PAUSER`. 
 
 #### Emergency Upgrade
 
-Protocol contracts are NOT upgradeable (no proxy pattern). Emergency fixes require deploying new contracts and migrating state. The `NotareumAccessManager` can be repointed to new contract addresses by `ROLE_ADMIN`.
+A defect in an upgradeable contract is fixed by deploying a corrected implementation and upgrading the proxy to it. A defect in the Conformance Gate is fixed by deploying a corrected gate and calling `setConformanceGate`. Neither is exempt from its delay in an emergency. For an actively exploited defect, the affected contracts are paused for the duration of the delay.
 
-The Conformance Gate is the one component designed to be replaced. A defect in the gate is fixed by deploying a corrected gate and calling `setConformanceGate`. For an actively exploited defect, the registry is paused for the duration of the delay.
-
-A `notaId` is bound to the registry's address through the EIP-712 domain. Migrating the registry to a new address therefore changes the identity of every file. Any registry migration MUST carry forward a mapping from old to new `notaId` and MUST be treated as a MAJOR protocol version.
+A `notaId` is bound to the registry's address through the EIP-712 domain. An upgrade keeps the address, so every `notaId` stays valid. Migrating the registry to a new address changes the identity of every file. Any registry migration MUST carry forward a mapping from old to new `notaId` and MUST be treated as a MAJOR protocol version.
 
 ### Pre-Launch Security Requirements
 
