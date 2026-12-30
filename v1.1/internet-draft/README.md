@@ -1,8 +1,8 @@
 # Internet-Draft: `application/nota`
 
-**Status: draft text, not submitted to the IETF.**
+**Status: posted to the IETF on 2026-12-16 as revision 00.** The public copy is [draft-notareum-nota-format](https://datatracker.ietf.org/doc/draft-notareum-nota-format/) on the IETF datatracker. It expires on 2027-06-19 unless a new revision replaces it. An Internet-Draft is its author's work in progress: posting one does not mean that the IETF has reviewed or endorsed it.
 
-[`draft-notareum-nota-format-00.xml`](draft-notareum-nota-format-00.xml) is an Internet-Draft in RFCXML v3. It specifies the `.nota` container, content layer, and reader rules in one document, and asks IANA to register `application/nota`.
+[`draft-notareum-nota-format-00.xml`](draft-notareum-nota-format-00.xml) is the posted text, in RFCXML v3. It specifies the `.nota` container, content layer, and reader rules in one document, and asks IANA to register `application/nota`.
 
 `application/nota` is not registered. Until it is, files are labelled `application/vnd.notareum.nota` ([01, Media Type](../01-nota-format.md#media-type)), and nothing should use the shorter name. The vendor registration is a separate request, described in [`media-type/iana-registration.md`](../media-type/iana-registration.md).
 
@@ -15,21 +15,25 @@ A name without the `vnd.` prefix belongs to the standards tree. There are two re
 | An RFC ([RFC 6838, section 3.1](https://www.rfc-editor.org/rfc/rfc6838#section-3.1)) | The IESG | Review and agreement in the IETF |
 | A "community format" ([draft-ietf-mediaman-6838bis, section 4.1.1.1](https://datatracker.ietf.org/doc/draft-ietf-mediaman-6838bis/)) | IANA's designated experts | Several interoperable implementations, broad adoption, and a specification that is not tied to one implementation |
 
-The second route does not exist yet. On 2026-12-16 the document that creates it was in working group last call.
+The second route does not exist yet. On 2026-12-30 the document that creates it was still in working group last call.
 
-## Before submitting
+## What posting it means
 
-1. **Check the author details.** The `<author>` element gives the name, initials, surname, and email that are published with the draft. The datatracker sends its confirmation to that email, so it has to be a mailbox the author can read.
-2. **Accept the IETF's terms.** Submitting grants the IETF Trust rights in the text ([BCP 78](https://www.rfc-editor.org/info/bcp78)) and obliges the authors to disclose patents they know of that cover it ([BCP 79](https://www.rfc-editor.org/info/bcp79)).
-3. **Accept the change of control.** The draft names the IETF as change controller for `application/nota`, which is the normal arrangement. Later changes to the registered format would go through the IETF and not through NOTA governance.
-4. **Read the "Open Issues" section** at the end of the draft. Reviewers will raise the same points.
-5. **Set the date** in `<date>` to the day of submission.
+- **The text is public permanently.** An expired draft stays in the IETF's archive.
+- **The IETF has rights in the text.** Submitting grants them to the IETF Trust ([BCP 78](https://www.rfc-editor.org/info/bcp78)) and obliges the authors to disclose patents they know of that cover it ([BCP 79](https://www.rfc-editor.org/info/bcp79)).
+- **Change control would move.** The draft names the IETF as change controller for `application/nota`, which is the normal arrangement. If the type is registered, later changes to the registered format go through the IETF and not through NOTA governance.
 
-## Submitting
+Both routes start with a review of the registration on the media-types@ietf.org list, whose [archive](https://mailarchive.ietf.org/arch/browse/media-types/) is public.
 
-Upload the XML at <https://datatracker.ietf.org/submit/>. The site renders it, reports problems, and confirms by email. A submitted draft is public permanently, and it expires after six months unless a new revision replaces it.
+## Posting a new revision
 
-Then write to media-types@ietf.org, name the draft, and ask for review of the registration. That notice is the usual first step for both routes.
+Post one when the specification changes in a way that affects the file or its readers, to answer review comments, or to keep the draft from expiring.
+
+1. **Copy the XML to the next number**, for example `draft-notareum-nota-format-01.xml`, and leave revision 00 as it was posted. Change the number in `docName` and in `<seriesInfo>`.
+2. **Set the date** in `<date>` to the day of submission.
+3. **Check the author's email.** The datatracker sends its confirmation there, so it has to be a mailbox the author can read.
+4. **Read the "Open Issues" section** at the end of the draft, and remove what has been settled.
+5. **Upload the XML** at <https://datatracker.ietf.org/submit/>. The site renders it, reports problems, and confirms by email.
 
 ## Keeping it in step
 
