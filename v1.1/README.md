@@ -1,6 +1,6 @@
 # Notareum Protocol v1.1
 
-**Status: draft.** v1.1 is the specification in progress. The reference [contracts](https://github.com/notareum/contracts), [`core`](https://github.com/notareum/core), and the TypeScript SDK 2.x implement this draft; the Python and Rust SDKs implement [v1.0](../v1.0/README.md). New parameter values introduced here are proposals pending governance ratification.
+**Status: active.** v1.1 is the current version of the protocol and supersedes [v1.0](../v1.0/README.md). The reference [contracts](https://github.com/notareum/contracts), [`core`](https://github.com/notareum/core), and the TypeScript SDK 2.x implement it, except for the rules that the [changelog](../CHANGELOG.md) lists under "Specified, not yet implemented". The Python and Rust SDKs still implement v1.0. The parameter values introduced here are initial values. They have not been put to a governance vote, and governance can change them within the limits in [07](07-governance.md).
 
 ## What Changed from v1.0
 
@@ -43,7 +43,7 @@ v1.1 files are not readable by v1.0 parsers, and v1.0 JSON documents are not val
 | Content schema version | `"1.1"` |
 | EIP-712 domain | name `Notareum`, version `1.1` |
 
-### Minting (draft values)
+### Minting (initial values)
 
 | Parameter | Value |
 |---|---|
