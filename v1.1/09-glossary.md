@@ -92,7 +92,7 @@ Canonical definitions for all terms used in the Notareum Protocol specifications
 
 **Ruleset**: The version number of the Conformance Gate rules a file passed at mint. Stored in the registry record and in the file's receipt. See [10-conformance-gate].
 
-**Slashing**: The reduction of a validator's staked NOTA as a penalty for misconduct. Slashed tokens are burned. Rates: BASIC=25%, PROFESSIONAL=35%, ENTERPRISE=50%, INSTITUTIONAL=75%. See [05-slashing].
+**Slashing**: The reduction of a validator's staked NOTA as a penalty for misconduct. The reporter receives 10% of the slashed tokens and the rest is burned. Rates: BASIC=25%, PROFESSIONAL=35%, ENTERPRISE=50%, INSTITUTIONAL=75%. See [05-slashing].
 
 **Social Verification**: Verification of a minted file by the Verification Engine: independent staked validators check the file and reach quorum. Optional. Called simply verification in v1.0. See [03-verification].
 

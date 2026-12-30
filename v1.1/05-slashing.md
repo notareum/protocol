@@ -69,9 +69,11 @@ The `resolveDispute(uint256 disputeId, bool guilty)` function is restricted to `
 
 2. `slashedAmount = (stakedAmount * slashBps) / 10000`
 3. Slashed tokens are transferred from `NotareumValidatorStaking` to `NotareumSlashingManager`.
-4. Slashed tokens are forwarded to `burnAddress` (permanently removed from supply).
-5. Reporter reward: `reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000` where `REPORTER_REWARD_BPS = 1000` (10%).
+4. Reporter reward: `reporterReward = (slashedAmount * REPORTER_REWARD_BPS) / 10000` where `REPORTER_REWARD_BPS = 1000` (10%).
+5. The rest of the slashed tokens, `slashedAmount - reporterReward`, is forwarded to `burnAddress` (permanently removed from supply).
 6. Reporter receives: `bondAmount + reporterReward`.
+
+The reward MUST be paid out of the slashed tokens. The other NOTA that `NotareumSlashingManager` holds is the bonds of open disputes, and a verdict MUST NOT move any bond but its own.
 
 #### Innocent Verdict
 
@@ -84,7 +86,7 @@ Authorized dismissal returns the reporter's bond without penalty and without sla
 
 ### Slash Burns
 
-Slashed tokens MUST be burned. In v1.0, burning is implemented by transferring tokens to a `burnAddress` (dead address or token contract with burn capability). The effect is equivalent to permanent supply reduction.
+Slashed tokens MUST be burned, except the reporter's reward. In v1.0, burning is implemented by transferring tokens to a `burnAddress` (dead address or token contract with burn capability). The effect is equivalent to permanent supply reduction.
 
 **Burn scenarios** (from the whitepaper):
 - False verification: 25-75% of stake (depends on tier).
