@@ -27,7 +27,7 @@ v1.1 files are not readable by v1.0 parsers, and v1.0 JSON documents are not val
 | 09 | [Glossary](09-glossary.md) | Canonical term definitions | Revised |
 | 10 | [Minting and the Conformance Gate](10-conformance-gate.md) | Mint flow, gate rules, content safety rules, reconstruction | New |
 
-[`examples/`](examples/) holds two sample files and the script that generates and re-reads them. [`media-type/`](media-type/) holds the IANA registration application for the `.nota` media type and the definitions that let servers and operating systems recognize it. [`internet-draft/`](internet-draft/) holds an Internet-Draft, not yet submitted, that specifies the format for the IETF and requests `application/nota`.
+[`examples/`](examples/) holds two sample files and the script that generates and re-reads them. [`media-type/`](media-type/) holds the IANA registration application for the `.nota` media type and the definitions that let servers and operating systems recognize it. [`internet-draft/`](internet-draft/) holds an Internet-Draft, [posted to the IETF](https://datatracker.ietf.org/doc/draft-notareum-nota-format/) on 2026-12-16, that specifies the format for the IETF and requests `application/nota`.
 
 ## Key Parameters
 
