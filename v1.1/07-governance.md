@@ -98,6 +98,7 @@ Parameters are organized into categories by sensitivity:
 - Unbonding period duration
 - Maximum burn rate (`MAX_BURN_RATE`)
 - Replacement of the Conformance Gate (`setConformanceGate`), which changes the ruleset every future mint must pass ([10-conformance-gate])
+- Upgrades of the protocol contracts (`upgradeToAndCall`), which can change any rule of a contract, including the constants named in this document
 
 #### Category B -- Economic (require veNOTA majority)
 
@@ -133,6 +134,18 @@ With OpenZeppelin `AccessManager`, a delay belongs to a role grant, not to a fun
 
 `ROLE_ADMIN` can reassign any function to another role, so this guarantee is only as strong as the delay on `ROLE_ADMIN`. Before mainnet, `ROLE_ADMIN` MUST be held behind an execution delay of at least `GATE_REPLACEMENT_DELAY`. Pausing is unaffected: `ROLE_PAUSER` acts immediately, and a paused registry mints nothing while a corrected gate waits out its delay.
 
+#### Delay on Upgrading Contracts
+
+Seven of the nine contracts are upgradeable ([08-security]). An upgrade of the registry could install a different gate or drop the rules the registry enforces itself, so the guarantee above holds only if upgrades wait at least as long. `upgradeToAndCall` MUST take effect only after a delay of at least 7 days (`UPGRADE_DELAY`), and `UPGRADE_DELAY` MUST NOT be shorter than `GATE_REPLACEMENT_DELAY`.
+
+- `upgradeToAndCall`, on every upgradeable contract, is the only function assigned to `ROLE_UPGRADER`.
+- Every grant of `ROLE_UPGRADER` MUST carry an execution delay of at least `UPGRADE_DELAY`, and the role's grant delay MUST be at least as long.
+- The new implementation's source MUST be published and verified before the upgrade is scheduled.
+- An upgrade that adds an initializer MUST run it in the same transaction, through the call data of `upgradeToAndCall`.
+- An upgrade of the registry MUST preserve every file record and MUST NOT change the EIP-712 domain, so that every existing `notaId` stays valid.
+
+As with the gate, `ROLE_ADMIN` can grant `ROLE_UPGRADER` with no delay, so this guarantee is only as strong as the delay on `ROLE_ADMIN`.
+
 ### Access Control Roles
 
 Access control is managed by `NotareumAccessManager` (extends OpenZeppelin `AccessManager`):
@@ -147,6 +160,7 @@ Access control is managed by `NotareumAccessManager` (extends OpenZeppelin `Acce
 | 5 | `ROLE_PAUSER` | Emergency pause across all contracts |
 | 6 | `ROLE_OPERATOR` | Protocol operator (verification engine, slashing manager, staking record keeping) |
 | 7 | `ROLE_GATE_ADMIN` | Replaces the Conformance Gate, and nothing else. Granted only with an execution delay of at least 7 days |
+| 8 | `ROLE_UPGRADER` | Upgrades the protocol contracts, and nothing else. Granted only with an execution delay of at least 7 days |
 
 ### Progressive Decentralization
 
