@@ -132,7 +132,7 @@ In v1.0, the `distributeFees` function accepts a caller-supplied list of validat
 
 ### Mint Fee as a Barrier
 
-A non-zero `mintFee` taxes the creation of every file and is felt most by the users the protocol is trying to reach. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so that no vote can raise the cost of creation beyond it.
+A non-zero `mintFee` taxes the creation of every file and is felt most by the users the protocol is trying to reach. `MAX_MINT_FEE` is a contract constant, not a governance parameter, so that no parameter vote can raise the cost of creation beyond it. Only an upgrade of the registry can change it, which is a Category A decision with a delay of at least 7 days ([07-governance]).
 
 ### Reentrancy
 

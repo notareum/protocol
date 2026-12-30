@@ -25,7 +25,7 @@ A socially verified file has registry status `VERIFIED`. Contract identifiers (`
 | `ENHANCED` | 7 validators | 75% (7500 bps) | 500 NOTA |
 | `INSTITUTIONAL` | 15 validators | 75% (7500 bps) | 2,000 NOTA |
 
-These values are immutable constants in `NotareumVerificationEngine`:
+These values are constants in `NotareumVerificationEngine`. No function sets them, and changing one takes an upgrade of the contract ([07-governance]):
 - `QUORUM_BASIC = 3`
 - `QUORUM_ENHANCED = 7`
 - `QUORUM_INSTITUTIONAL = 15`
