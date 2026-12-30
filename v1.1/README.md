@@ -8,6 +8,7 @@
 2. **A file is created by minting it.** The mint transaction passes the content through the on-chain Conformance Gate and writes the registry record. Every `.nota` file is registered; there are no unregistered files. See [10](10-conformance-gate.md) and [02](02-resource-registry.md).
 3. **Verification has two stages.** Registry verification is automatic: every file passed the gate and can be confirmed against the registry by anyone. **Social verification** is the optional second stage: the Verification Engine, in which staked validators reach consensus on a file. It is what v1.0 called verification, with the same levels, quorums, and fees. See [03](03-verification.md).
 4. **Content reports** allow a minted file to be challenged and revoked. See [05](05-slashing.md).
+5. **Seven of the nine contracts are upgradeable**, by one dedicated role and only after a public delay of at least 7 days. In v1.0 no contract was. See [07](07-governance.md) and [08](08-security.md).
 
 v1.1 files are not readable by v1.0 parsers, and v1.0 JSON documents are not valid v1.1 files. v1.0 documents can be imported as drafts and minted. See the compatibility note in the [changelog](../CHANGELOG.md).
 
@@ -53,6 +54,7 @@ v1.1 files are not readable by v1.0 parsers, and v1.0 JSON documents are not val
 | Gate ruleset | 1 |
 | `MAX_SIGNATURE_BYTES` | 4,096 |
 | Gate replacement | `ROLE_GATE_ADMIN`, 7-day execution delay |
+| Contract upgrades | `ROLE_UPGRADER`, 7-day execution delay |
 | `requestTimeout` (social verification) | 7 days; governance may set 1 to 30 days |
 
 ### Social Verification Quorum (unchanged)

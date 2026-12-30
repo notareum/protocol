@@ -225,6 +225,7 @@ function hashNota(Nota calldata nota) external view returns (bytes32 notaId);
 | `denyResource`, `denyIssuer` (add only) | `ROLE_SLASHING_ARBITRATOR` |
 | `setDenied`, `setIssuerDenied` (add and remove) | `ROLE_PROTOCOL_ADMIN` |
 | `pause`, `unpause` | `ROLE_PAUSER` |
+| `upgradeToAndCall(address, bytes)` | `ROLE_UPGRADER`, with a 7-day execution delay ([07-governance]) |
 
 ## Security Considerations
 

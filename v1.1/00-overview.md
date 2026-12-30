@@ -146,4 +146,5 @@ The key security properties are:
 - **Admission control**: no content becomes a `.nota` file without passing the Conformance Gate, and readers re-apply the same rules when parsing.
 - **Honest states**: a reader never presents a file as registered before checking the registry, and never presents a registered file as socially verified.
 - **Access control**: all privileged operations are gated through `NotareumAccessManager` with named roles.
+- **Delayed upgrades**: seven of the nine contracts are upgradeable, by one dedicated role and only after a public delay of at least 7 days.
 - **Emergency mechanisms**: all contracts support a pause function restricted to `ROLE_PAUSER`, enabling rapid response to exploits.

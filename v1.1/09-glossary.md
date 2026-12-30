@@ -110,6 +110,8 @@ Canonical definitions for all terms used in the Notareum Protocol specifications
 
 **Universal Transfer Interface (UTI)**: The overarching concept introduced by the Notareum Protocol: a standard for sharing and verifying blockchain resources as portable, cryptographically signed, registry-backed files.
 
+**Upgrade**: Replacing the code behind a contract's proxy with `upgradeToAndCall`. The address and the stored state stay, so every `notaId` stays valid. Restricted to `ROLE_UPGRADER`, with an execution delay of at least 7 days. See [07-governance] and [08-security].
+
 **Validator**: An entity with at least 10,000 NOTA staked in `NotareumValidatorStaking`, eligible to submit attestations on verification requests. See [04-staking].
 
 **veNOTA**: Vote-escrowed NOTA. ERC-721 NFT positions representing locked NOTA with time-decaying voting power (1x at 91-day minimum lock, up to 10x at 4-year maximum lock). See [07-governance].
