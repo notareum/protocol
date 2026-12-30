@@ -6,13 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [1.1.0] -- Unreleased (draft)
+## [1.1.0] -- 2026-12-29
+
+v1.1 is the active version of the protocol. It supersedes v1.0.
 
 Two workflow changes: the `.nota` file becomes a structured container, and a file is created by minting it through the contracts.
 
 ### Compatibility
 
-v1.1 is **not wire-compatible with v1.0**. v1.0 parsers cannot read v1.1 files, and a v1.0 JSON document is not a valid v1.1 file. Under this repository's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break. That exception should be confirmed, or the release renumbered 2.0, before v1.1 is marked stable.
+v1.1 is **not wire-compatible with v1.0**. v1.0 parsers cannot read v1.1 files, and a v1.0 JSON document is not a valid v1.1 file. Under this repository's versioning policy a change to the `.nota` format is a MAJOR change. It is numbered 1.1 because v1.0 has only been deployed to testnet and no mainnet files exist to break. The number was kept when v1.1 became the active version.
 
 Migration: a v1.0 document is imported as a draft, its fields mapped onto the v1.1 content layer, signed by the issuer, and minted.
 
@@ -51,7 +53,7 @@ Migration: a v1.0 document is imported as a draft, its fields mapped onto the v1
 
 ### Corrected after first implementation
 
-Defects found by the reference implementations in `core/` and `contracts/`, fixed in the draft:
+Defects found by the reference implementations in `core/` and `contracts/`, fixed before v1.1 became active:
 
 - The native `controlProof` message contained line feeds, which the text-safety rules refuse. It is now a single line.
 - `chain.chainId`, `issuedAt`, and `expiresAt` are capped at 2^53 - 1, enforced by the gate, so every minted value can be written in canonical JSON.
@@ -72,7 +74,7 @@ Three rules written after the first implementation. The spec states them; `contr
 - **Signature size** (`10`, `01`): a signature is at most 4,096 bytes, under gate rule G2. Needs: the check in `NotareumConformanceGate`. The `core/` reader enforces it, and the TypeScript SDK refuses to mint with a longer signature, because a gate without the check would admit a file that no reader accepts.
 - **Gate replacement role** (`07`): `setConformanceGate` moves from `ROLE_PROTOCOL_ADMIN` to a dedicated `ROLE_GATE_ADMIN` (role 7) granted with a 7-day execution delay. Needs: the role and its wiring in `NotareumAccessManager`, and grants in the deploy script.
 
-### Protocol Parameters (v1.1, draft)
+### Protocol Parameters (v1.1)
 
 | Parameter | Value |
 |---|---|
