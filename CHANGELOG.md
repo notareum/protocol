@@ -30,7 +30,7 @@ Migration: a v1.0 document is imported as a draft, its fields mapped onto the v1
 - `examples/`: two sample files and a generator that re-reads them from the trailer.
 - `01-nota-format.md`: rules for labelling a file with its media type and for treating the label as a hint.
 - `media-type/`: the IANA registration application for `application/vnd.notareum.nota` (submitted 2026-12-15, awaiting review), and definitions of the type for web servers, Linux, `file(1)`, Apple platforms, and Windows.
-- `internet-draft/`: an Internet-Draft that specifies the format and requests the media type `application/nota` (not submitted yet).
+- `internet-draft/`: an Internet-Draft that specifies the format and requests the media type `application/nota` ([posted to the IETF](https://datatracker.ietf.org/doc/draft-notareum-nota-format/) on 2026-12-16 as revision 00).
 
 ### Changed
 
