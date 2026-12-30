@@ -8,12 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-Applies to v1.1. The file format, the consensus rules, and the economic parameters are unchanged.
+Applies to v1.1. The file format, the consensus rules, and the slash, reward, and fee rates are unchanged.
 
 ### Changed
 
 - Seven of the nine contracts are upgradeable, through ERC-1967 proxies and the UUPS pattern. `08-security.md` said that no contract was. The Conformance Gate and the access manager are still not proxies.
 - `03-verification.md` and `06-fee-model.md`: the quorums, thresholds, and verification fees, and `MAX_MINT_FEE`, are constants that no function sets. An upgrade can change them, and the text now says so.
+
+### Fixed
+
+- `05-slashing.md`: the reporter's reward on a guilty verdict is paid out of the slashed tokens, and the rest is burned. The text burned the whole slash and paid a reward as well, without saying where the reward came from. `NotareumSlashingManager` paid it from the bonds of other open disputes. The rates are the same: 10% of the slash to the reporter, so 90% of it is burned where the text said all of it.
 
 ### Added
 
