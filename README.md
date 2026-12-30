@@ -16,8 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="./v1.0/README.md"><img src="https://img.shields.io/badge/v1.0-stable-brightgreen" alt="v1.0 stable" /></a>
-  <a href="./v1.1/README.md"><img src="https://img.shields.io/badge/v1.1-draft-orange" alt="v1.1 draft" /></a>
+  <a href="./v1.0/README.md"><img src="https://img.shields.io/badge/v1.0-superseded-lightgrey" alt="v1.0 superseded" /></a>
+  <a href="./v1.1/README.md"><img src="https://img.shields.io/badge/v1.1-active-brightgreen" alt="v1.1 active" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/keywords-RFC%202119-lightgrey" alt="RFC 2119 keywords" />
 </p>
@@ -42,8 +42,8 @@ If you want to build on Notareum, start with the [docs](https://docs.notareum.co
 
 | Version | Status | What it specifies |
 | --- | --- | --- |
-| [**v1.0**](./v1.0/README.md) | Stable | A `.nota` file is a signed JSON document that can be registered and then verified by staked validators. |
-| [**v1.1**](./v1.1/README.md) | Draft | A `.nota` file is a binary container, and it is created by minting it through the registry's Conformance Gate. Every file is registered from the moment it exists. Validator consensus becomes the optional second stage, named social verification. |
+| [**v1.0**](./v1.0/README.md) | Superseded by v1.1 | A `.nota` file is a signed JSON document that can be registered and then verified by staked validators. |
+| [**v1.1**](./v1.1/README.md) | Active | A `.nota` file is a binary container, and it is created by minting it through the registry's Conformance Gate. Every file is registered from the moment it exists. Validator consensus becomes the optional second stage, named social verification. |
 
 v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, and a v1.0 document is not a valid v1.1 file, though it can be imported as a draft and minted. The [changelog](./CHANGELOG.md) explains why the change is numbered 1.1 and lists what was added, changed, and removed.
 
@@ -51,14 +51,14 @@ v1.1 is not wire-compatible with v1.0. A v1.0 parser cannot read a v1.1 file, an
 
 | Implementation | Protocol version |
 | --- | --- |
-| [`contracts`](https://github.com/notareum/contracts) | v1.1 draft |
-| [`core`](https://github.com/notareum/core) | v1.1 draft, plus an importer for v1.0 documents |
-| [`notareum-ts-sdk`](https://github.com/notareum/notareum-ts-sdk) 2.x | v1.1 draft |
+| [`contracts`](https://github.com/notareum/contracts) | v1.1 |
+| [`core`](https://github.com/notareum/core) | v1.1, plus an importer for v1.0 documents |
+| [`notareum-ts-sdk`](https://github.com/notareum/notareum-ts-sdk) 2.x | v1.1 |
 | [`notareum-ts-sdk`](https://github.com/notareum/notareum-ts-sdk) 1.x | v1.0 |
 | [`notareum-py-sdk`](https://github.com/notareum/notareum-py-sdk) | v1.0 |
 | [`notareum-rs-sdk`](https://github.com/notareum/notareum-rs-sdk) | v1.0 |
 
-Three rules in the v1.1 draft were written after the first implementation and are not enforced by the contracts yet. The changelog lists them under "Specified, not yet implemented".
+Three rules in v1.1 were written after the first implementation and are not enforced by the contracts yet. The changelog lists them under "Specified, not yet implemented".
 
 ## Documents
 
